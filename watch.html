@@ -39,7 +39,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px s
 .idx::-webkit-scrollbar{display:none}
 .idx span{white-space:nowrap}
 nav{display:flex;gap:4px;margin-top:2px}
-nav button{flex:1;border:0;background:transparent;padding:9px 4px 10px;border-bottom:3px solid transparent;color:var(--muted);cursor:pointer;font-weight:600}
+nav button{flex:1;white-space:nowrap;border:0;background:transparent;padding:9px 4px 10px;border-bottom:3px solid transparent;color:var(--muted);cursor:pointer;font-weight:600}
 nav button.on{color:var(--text);border-bottom-color:var(--accent)}
 main{max-width:1180px;margin:0 auto;padding:10px 10px calc(30px + env(safe-area-inset-bottom))}
 .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
@@ -119,7 +119,8 @@ h3{font-size:15px;margin:16px 2px 8px}
 .sec ul{margin:0;padding-left:18px}
 .lv{display:grid;grid-template-columns:auto auto 1fr;gap:3px 10px;font-size:14px}
 .lv .k{color:var(--muted)}
-.kbar{display:flex;gap:6px;align-items:center;margin:6px 0}
+.kbar{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.kbar .seg{flex:0 0 auto}
 #kc{width:100%;height:300px;display:block;touch-action:pan-y}
 .kn{margin-top:6px;font-size:13.5px}
 .kn .h{color:var(--muted);font-size:12.5px;margin:2px 0 4px}
@@ -155,6 +156,35 @@ h3{font-size:15px;margin:16px 2px 8px}
 .ib .bar2{position:absolute;top:2px;bottom:2px;border-radius:3px}
 .ib .gap{height:8px}
 .ib .det{grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:0 0 4px 4px}
+/* 研究包：評等卡／變更摘要／時間軸／操盤紀錄 */
+.rcard{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;margin:10px 0}
+.rcard .g4{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.rcard .g4 .k{font-size:12.5px;color:var(--muted)}
+.rcard .g4 .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.rcard .g4 .v small{font-size:12px;font-weight:400;color:var(--muted);margin-left:4px}
+.rchg{border-left:3px solid var(--accent);background:var(--row2);border-radius:0 8px 8px 0;padding:8px 10px;margin-top:10px;font-size:13.5px;line-height:1.6}
+.rchg b{display:block;margin-bottom:2px}
+.rbadge{display:inline-block;border:1px solid var(--text);border-radius:3px;padding:0 6px;font-size:12px;margin-right:6px}
+.rbadge.dash{border-style:dashed;color:var(--muted);border-color:var(--muted)}
+.tl .it{padding:8px 0;border-top:1px solid var(--line)}
+.tl .it:first-child{border-top:0}
+.tl .it summary{cursor:pointer;list-style:none}
+.tl .it summary::-webkit-details-marker{display:none}
+.tl .it .ln{font-weight:700;margin:3px 0}
+.rp-buy{color:var(--up)} .rp-avoid{color:var(--down)}
+.jacc{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13.5px;line-height:1.6}
+.jtbl{width:100%;border-collapse:collapse;font-size:13.5px;table-layout:fixed}
+.jtbl th{color:var(--muted);font-weight:400;text-align:left;border-bottom:1px solid var(--line);padding:6px 4px}
+.jtbl td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;white-space:normal}
+.jtbl td.sm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jtbl tr.jrow{cursor:pointer}
+.jtbl tr.jrow.open{background:var(--row2)}
+.jtbl .n{text-align:center;font-variant-numeric:tabular-nums}
+.jtbl col.cd{width:62px} .jtbl col.cs{width:58px} .jtbl col.cn{width:34px}
+.jdet{background:var(--row2);padding:8px 10px 12px;font-size:13.5px;line-height:1.65}
+.jdet h5{margin:8px 0 2px;font-size:12.5px;color:var(--muted);font-weight:400}
+.jres{display:inline-block;border:1px solid currentColor;border-radius:3px;padding:0 6px;font-size:12px}
+.jres.ok{color:var(--accent)} .jres.blk{color:var(--warn)} .jres.bad{color:var(--muted)}
 @media (max-width:520px){
   .card{grid-template-columns:minmax(80px,1fr) auto;}
   .sig{grid-column:1/-1;justify-self:start;text-align:left}
@@ -178,6 +208,7 @@ h3{font-size:15px;margin:16px 2px 8px}
     <button data-v="scan">市場掃描</button>
     <button data-v="money">資金</button>
     <button data-v="global">國際盤勢</button>
+    <button data-v="journal">操盤</button>
   </nav>
 </header>
 
@@ -231,6 +262,10 @@ h3{font-size:15px;margin:16px 2px 8px}
   <section id="v-global" hidden>
     <div id="gBody"></div>
   </section>
+
+  <section id="v-journal" hidden>
+    <div id="jBody"></div>
+  </section>
 </main>
 
 <div id="detail"><div class="dwrap" id="dBody"></div></div>
@@ -242,6 +277,12 @@ h3{font-size:15px;margin:16px 2px 8px}
   <div class="muted" style="font-size:13px">資料來源</div>
   <div class="seg" id="setSrc" style="margin:6px 0 4px"><button data-s="live">網路優先（GitHub 備援）</button><button data-s="github">只用 GitHub</button></div>
   <div style="margin:4px 0 12px"><button class="ibtn" id="setTest">🩺 測試網路來源</button><div id="testOut" class="muted" style="font-size:12.5px;margin-top:6px;white-space:pre-line"></div></div>
+  <div class="muted" style="font-size:13px">📦 研究包（DeskNotes 匯出的 desknotes_research.json）</div>
+  <div style="margin:6px 0 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button class="ibtn" id="rpPick">匯入研究包</button><button class="ibtn" id="rpClear">清除</button>
+    <input type="file" id="rpFile" accept=".json,application/json" hidden>
+    <div id="rpInfo" class="muted" style="font-size:12.5px;flex-basis:100%"></div>
+  </div>
   <div class="muted" style="font-size:13px">主題</div>
   <div class="seg" id="setTheme" style="margin:6px 0 12px"><button data-t="auto">跟系統</button><button data-t="dark">深色</button><button data-t="light">淺色</button></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
@@ -270,7 +311,9 @@ const S = {
        cand: {filter: LS.get("cfilter", "all"), sort: LS.get("csort", "list"), q: ""}},
   scan: Object.assign({mode: "vol", nd: "5", by: "vol", col: null, desc: true}, LS.get("scan", {})),
   view: LS.get("view", "watch"), cur: null, krange: LS.get("krange", 120),
-  money: Object.assign({tab: "flow", mode: "inst", who: "三大法人", nd: "1", exAll: false}, LS.get("money", {}))
+  money: Object.assign({tab: "flow", mode: "inst", who: "三大法人", nd: "1", exAll: false}, LS.get("money", {})),
+  rp: LS.get("rpack", null),                             // 📦 研究包（只存在這台裝置）
+  jOpen: new Set()                                       // 操盤紀錄展開中的日期
 };
 const ELEC_HINT = n => `主流電子股裡「條件最像起漲」的前 ${n} 名，不保證上漲；買進請設停損`;
 
@@ -573,13 +616,14 @@ function renderIdx(){
 function setView(v){
   S.view = v; LS.set("view", v);
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  ["watch", "cand", "scan", "money", "global"].forEach(k => $("#v-" + k).hidden = k !== v);
+  ["watch", "cand", "scan", "money", "global", "journal"].forEach(k => $("#v-" + k).hidden = k !== v);
   render();
 }
 function render(soft){
   if(S.view === "watch" || S.view === "cand") renderList(S.view);
   else if(S.view === "scan") renderScan();
   else if(S.view === "money") renderMoney();
+  else if(S.view === "journal") renderJournal();
   else renderGlobal();
   if(S.cur && $("#detail").classList.contains("show") && !soft) openDetail(S.cur, true);
 }
@@ -666,7 +710,9 @@ function card(c, rm){
       ${s.bias60 != null ? `<span>季線乖離 ${sgn(s.bias60, 1, "%")}</span>` : ""}
       ${s.atr_stop ? `<span>停損參考 ${fmt(s.atr_stop, 1)}</span>` : ""}
       ${risk.length ? `<span class="${lv >= 2 ? "r2" : "r1"}">${lv >= 2 ? "⛔" : "⚠"} ${esc(riskShort(rk[0][1]))}${risk.length > 1 ? " +" + (risk.length - 1) : ""}</span>` : ""}
+      ${(s.tags || []).filter(t => t[0] !== "rev").map(t => `<span class="${t[2] === "warn" ? "r1" : t[2]}">${esc(t[1])}</span>`).join("")}
       ${q.rt ? `<span class="pill">${esc(q.src)}</span>` : ""}
+      ${rpOf(c).length ? (r => `<span class="${rpCls(r.rating)}">📑 ${esc(r.rating)}${r.target_price != null && q.price ? `・距目標 ${sgn((r.target_price / q.price - 1) * 100, 0, "%")}` : ""}</span>`)(rpOf(c)[0]) : ""}
     </div></div>`;
 }
 
@@ -935,6 +981,84 @@ function newsList(arr){
 }
 
 // ---------- 個股總覽 ----------
+// ---------- 📦 研究包：評等卡、變更摘要、研究時間軸、操盤紀錄 ----------
+function rpOf(c){ return ((S.rp && S.rp.reports) || {})[c] || []; }
+function rpCls(r){ return r === "買進" ? "rp-buy" : r === "避免" ? "rp-avoid" : ""; }
+function rpPrev(rs, i){
+  const r = rs[i];
+  if(r.prev) return r.prev;
+  const o = rs[i + 1];
+  return o ? {date: o.date, rating: o.rating, target_price: o.target_price, price: o.price} : null;
+}
+function rpMove(a, b){ return a != null && b != null && a !== b ? `${fmt(a, a > 100 ? 0 : 2)} → ${fmt(b, b > 100 ? 0 : 2)}（${b > a ? "▲" : "▼"}${Math.abs((b / a - 1) * 100).toFixed(1)}%）` : ""; }
+const RP_ACT = {"更新": ["更新報告", ""], "確認": ["確認", "dash"], "首次": ["首次報告", ""]};
+function researchBlock(c, q){
+  const rs = rpOf(c); if(!rs.length) return "";
+  const r = rs[0], p = rpPrev(rs, 0);
+  const tp = r.target_price, dist = tp && q.price ? (tp / q.price - 1) * 100 : null;
+  const pv = (v, d) => v == null || v === "" ? "" : `<small>前：${typeof v === "number" ? fmt(v, d) : esc(v)}</small>`;
+  const val = Array.isArray(r.valuation) && r.valuation.length === 2 ? `${fmt(r.valuation[0], r.valuation[0] > 100 ? 0 : 2)}–${fmt(r.valuation[1], r.valuation[1] > 100 ? 0 : 2)}` : "—";
+  const [act, actCls] = RP_ACT[r.action] || [r.action || r.type, ""];
+  let h = `<div class="rcard">
+    <div style="margin-bottom:8px"><span class="rbadge ${actCls}">${esc(act)}</span><b>${esc(r.date)}</b> <span class="muted">${esc(r.type)}${r.score ? "・" + esc(r.score) : ""}</span></div>
+    <div class="g4">
+      <div><div class="k">評等</div><div class="v ${rpCls(r.rating)}">${esc(r.rating || "—")}${p && p.rating && p.rating !== r.rating ? pv(p.rating) : ""}</div></div>
+      <div><div class="k">目標價</div><div class="v">${tp != null ? fmt(tp, tp > 100 ? 0 : 2) : esc(r.target || "—")}${p && p.target_price != null && p.target_price !== tp ? pv(p.target_price, p.target_price > 100 ? 0 : 2) : ""}</div></div>
+      <div><div class="k">估值區間</div><div class="v" style="font-size:17px">${val}</div></div>
+      <div><div class="k">產出當下價（非即時）</div><div class="v" style="font-size:17px">${r.price != null ? fmt(r.price, r.price > 100 ? 0 : 2) : "—"}<small>${esc(r.price_at || "")}</small></div></div>
+    </div>
+    ${dist != null ? `<div style="margin-top:8px;font-size:13.5px">現價 ${gnum(q.price)} 距目標價 <b class="${cls(dist)}">${sgn(dist, 1, "%")}</b></div>` : ""}
+    ${r.changes ? `<div class="rchg"><b>跟上一份比改了什麼</b>${esc(r.changes)}</div>` : ""}
+    ${r.conclusion ? `<div style="margin-top:8px;font-size:13.5px">${esc(r.conclusion)}</div>` : ""}
+    <div class="muted" style="font-size:12px;margin-top:8px">AI 產生的研究，不構成投資建議・研究包匯出 ${esc((S.rp && S.rp.exported_at) || "")}</div>
+  </div>`;
+  h += `<div class="sec"><h4>🗂 研究紀錄 <span class="muted" style="font-weight:400;font-size:12.5px">${rs.length} 份，點一下看變更</span></h4><div class="tl">${rs.map((x, i) => {
+    const pp = rpPrev(rs, i), [a, ac] = RP_ACT[x.action] || [x.action || x.type, ""];
+    const parts = [];
+    if(pp && pp.rating && pp.rating !== x.rating) parts.push(`${esc(pp.rating)} → <span class="${rpCls(x.rating)}">${esc(x.rating)}</span>`);
+    else if(x.rating) parts.push(`<span class="${rpCls(x.rating)}">${esc(x.rating)}</span>`);
+    const mv = pp ? rpMove(pp.target_price, x.target_price) : "";
+    if(mv) parts.push("目標價 " + mv); else if(x.target_price != null) parts.push("目標價 " + fmt(x.target_price, x.target_price > 100 ? 0 : 2));
+    return `<details class="it"><summary><div><span class="muted num">${esc(x.date.slice(5))}</span>　<span class="rbadge ${ac}">${esc(a)}</span><span class="muted">${esc(x.type)}</span></div>
+      <div class="ln">${parts.join("・")}</div><div class="muted" style="font-size:13px">${esc(x.conclusion || "")}</div></summary>
+      ${x.changes ? `<div class="rchg">${esc(x.changes)}</div>` : ""}${x.file ? `<div class="muted" style="font-size:12px;margin-top:4px">報告檔：${esc(x.file)}（在電腦 D:\\台股研究\\報告）</div>` : ""}</details>`;
+  }).join("")}</div></div>`;
+  return h;
+}
+function renderJournal(){
+  const box = $("#jBody"), j = S.rp && S.rp.journal;
+  if(!j || !(j.days || []).length){ box.innerHTML = `<div class="msg">還沒有操盤紀錄。到 ⚙ 設定 →「📦 匯入研究包」，選 DeskNotes 匯出的 desknotes_research.json。</div>`; return; }
+  const a = j.account || {};
+  let h = "";
+  if(a.start){
+    const ex = a.ret != null && a.bench_ret != null ? a.ret - a.bench_ret : null;
+    h += `<div class="jacc"><div>起算 <b class="num">${esc(a.start)}</b>　截至 <b class="num">${esc(a.end || "")}</b> 收盤　共 ${esc(a.days ?? "")} 天</div>
+      <div>帳戶 <b class="${cls(a.ret)} num">${sgn(a.ret, 2, "%")}</b>　${esc(a.bench || "大盤")} <b class="${cls(a.bench_ret)} num">${sgn(a.bench_ret, 2, "%")}</b>${ex != null ? `　超額 <b class="${cls(ex)} num">${sgn(ex, 2, "%")}</b>` : ""}</div>
+      ${a.note ? `<div class="muted" style="font-size:12.5px">${esc(a.note)}</div>` : ""}
+      ${j.rules ? `<div class="muted" style="font-size:12.5px">紀律：${esc(j.rules)}</div>` : ""}</div>`;
+  }
+  h += `<div class="sec" style="padding:4px 8px"><h4 style="margin:6px 4px">操盤紀錄</h4><table class="jtbl"><colgroup><col class="cd"><col class="cs"><col class="cn"><col class="cn"><col class="cn"><col></colgroup><tr><th>日期</th><th>狀態</th><th class="n">成交</th><th class="n">擋下</th><th class="n">無效</th><th>摘要</th></tr>`;
+  const RES = {"成交": "ok", "擋下": "blk", "無效": "bad"};
+  j.days.forEach(d => {
+    const on = S.jOpen.has(d.date);
+    h += `<tr class="jrow ${on ? "open" : ""}" data-d="${esc(d.date)}"><td class="num" style="white-space:nowrap">${on ? "▾" : "▸"} ${esc(d.date.slice(5))}</td>
+      <td><span class="jres ok">${esc(d.status || "")}</span></td><td class="n">${d.filled ?? 0}</td><td class="n">${d.blocked ?? 0}</td><td class="n">${d.invalid ?? 0}</td>
+      <td class="sm">${esc(d.summary || "")}</td></tr>`;
+    if(on) h += `<tr><td colspan="6" class="jdet">
+      ${d.summary ? `<h5>摘要</h5><div>${esc(d.summary)}</div>` : ""}
+      ${(d.orders || []).length ? `<h5>下單意圖</h5>${d.orders.map(o => `<div style="margin:4px 0 8px">
+        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o.side)} ${esc(o.code)} ${esc(o.name || "")}・${fmt(o.qty, 0)} 股・@ ${gnum(o.price)}</b><span class="jres ${RES[o.result] || "bad"}">${esc(o.result || "")}</span></div>
+        ${o.reason ? `<div>${esc(o.reason)}</div>` : ""}${o.block_reason ? `<div class="warn">擋下原因：${esc(o.block_reason)}</div>` : ""}</div>`).join("")}` : ""}
+      ${d.market ? `<h5>市場短評</h5><div>${esc(d.market)}</div>` : ""}</td></tr>`;
+  });
+  h += `</table></div><div class="muted" style="font-size:12px;margin:6px 2px">研究包匯出 ${esc((S.rp && S.rp.exported_at) || "")}・只存在這台裝置</div>`;
+  box.innerHTML = h;
+}
+function rpInfo(){
+  const r = S.rp;
+  $("#rpInfo").textContent = r ? `已匯入：匯出時間 ${r.exported_at || "?"}・${Object.keys(r.reports || {}).length} 檔研究・${((r.journal || {}).days || []).length} 天操盤紀錄` : "尚未匯入";
+}
+
 function openDetail(c, keepScroll){
   const w = S.web, s = (w && w.stocks[c]) || (S.added.has(c) ? liteStock(c) : null);
   S.cur = c;
@@ -962,6 +1086,8 @@ function openDetail(c, keepScroll){
     <div style="display:flex;flex-direction:column;gap:4px">${s.lite ? "" : `<button class="ibtn" id="dStar">${S.star.has(c) ? "★ 我的" : "☆ 加入我的"}</button>`}
     <button class="ibtn" id="dAdd">${S.added.has(c) ? "✓ 新增" : "➕ 加入新增"}</button></div></div>`;
   if(s.lite) h += `<div class="msg">這檔只在手機新增，GitHub 沒有每天計算長線訊號、籌碼、總分（要加進 codes.txt 才有）。股價和 K 線照樣直接抓。</div>`;
+  h += `<div class="muted" style="font-size:12px;margin:4px 2px">GitHub 資料 ${esc((w && w.date) || "?")} 收盤・寫入 ${esc(((w && w.at) || "?").slice(5))}</div>`;
+  h += researchBlock(c, q);
   if(s.us && s.us.s != null){
     const u = s.us, F = ["價值", "體質", "成長", "籌碼", "技術"];
     h += `<div class="usbox"><div class="top"><span class="muted">🏅 總分</span><span class="big ${u.s >= 70 ? "up" : u.s < 40 ? "down" : ""}">${u.s}</span>
@@ -986,6 +1112,9 @@ function openDetail(c, keepScroll){
     <div class="kbar"><div class="seg" id="kRange">${[[60, "3月"], [120, "6月"], [250, "1年"]].map(([n, t]) => `<button data-n="${n}" class="${S.krange == n ? "on" : ""}">${t}</button>`).join("")}</div>
     <span class="muted" id="kInfo" style="font-size:12.5px"></span></div><canvas id="kc"></canvas>
     <div class="kn" id="kNews"></div></div>`;
+  if((s.tags || []).length){
+    h += `<div class="sec"><h4>🏷 重點標記</h4>${s.tags.map(t => `<div><span class="pill ${t[2]}">${esc(t[1])}</span>${t[3] ? `<span class="muted" style="font-size:12.5px"> ${esc(t[3])}</span>` : ""}</div>`).join("")}</div>`;
+  }
   h += `<div class="sec"><h4>📊 基本面</h4>${(s.fund || []).length ? esc(s.fund.join("・")) : '<span class="muted">沒有資料</span>'}
     ${s.biz ? `<div class="muted" style="margin-top:6px;font-size:13.5px">主要業務：${esc(s.biz.length > 220 ? s.biz.slice(0, 220) + "…" : s.biz)}</div>` : ""}</div>`;
   const comp = names => names.flatMap(n => ((sg && sg.comps[n]) || []).map(([k, v, t]) => `<div class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${esc(k)}：${esc(t)}</div>`)).join("");
@@ -1064,6 +1193,9 @@ function drawK(s){
   if(rows.length < 2){ g.fillStyle = css("--muted"); g.font = "13px sans-serif"; g.fillText("沒有價格資料", 10, 30); $("#kInfo").textContent = ""; return; }
   let lo = Infinity, hi = -Infinity;
   rows.forEach(r => { lo = Math.min(lo, r[3]); hi = Math.max(hi, r[2]); const m = mm[r[0]]; if(m) m.forEach(v => { if(v){ lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
+  // 📦 研究包：最新目標價虛線＋報告日標記（目標價也納入縱軸範圍）
+  const rps = rpOf(S.cur), tgt = (rps.find(x => x.target_price != null) || {}).target_price;
+  if(tgt){ lo = Math.min(lo, tgt); hi = Math.max(hi, tgt); }
   const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
   const L = 6, R = 52, T = 8, B = 20, cw = (W - L - R) / rows.length;
   const X = i => L + cw * (i + 0.5), Y = v => T + (H - T - B) * (hi - v) / (hi - lo);
@@ -1085,6 +1217,20 @@ function drawK(s){
     g.strokeStyle = col; g.lineWidth = 1.3; g.beginPath(); let on = false;
     rows.forEach((r, i) => { const v = (mm[r[0]] || [])[k]; if(v){ on ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); on = true; } }); g.stroke();
   });
+  if(tgt){
+    const y = Y(tgt); g.save(); g.setLineDash([5, 4]); g.strokeStyle = css("--accent"); g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.restore();
+    const tl = "目標 " + fmt(tgt, tgt > 100 ? 0 : 2); g.font = "11px sans-serif";
+    const tw = g.measureText(tl).width; g.fillStyle = css("--panel"); g.fillRect(W - R - 6 - tw, y - 15, tw + 4, 13);
+    g.fillStyle = css("--accent"); g.textAlign = "right"; g.textBaseline = "bottom"; g.fillText(tl, W - R - 4, y - 2);
+  }
+  rps.forEach(x => {
+    let i = rows.findIndex(r => r[0] >= x.date);
+    if(i < 0) i = rows.length - 1;                                   // 報告日晚於最後一根：標在最後一根
+    else if(i === 0 && rows[0][0] > x.date) return;                  // 早於顯示區間：不畫
+    const col = x.rating === "買進" ? up : x.rating === "避免" ? dn : css("--accent"), xx = X(i);
+    g.fillStyle = col; g.beginPath(); g.moveTo(xx - 5, T); g.lineTo(xx + 5, T); g.lineTo(xx, T + 7); g.closePath(); g.fill();
+  });
   // 📰 有新聞的日子：K 棒下方小點（紅偏利多、綠偏利空、灰中性、紫重大訊息）
   const nby = newsByDay(S.cur, [...new Set([...dAll, ...rows.map(r => r[0])])].sort());
   let nN = 0;
@@ -1096,7 +1242,8 @@ function drawK(s){
   });
   const last = rows[rows.length - 1], first = rows[0];
   const chgP = (last[4] / first[4] - 1) * 100;
-  $("#kInfo").innerHTML = `${lk ? "🌐 " + (mktOf(S.cur) === "otc" ? "櫃買" : "證交所") + " " : LIVE.mode === "live" && LIVE.kBusy[S.cur] ? "網路抓取中…（先顯示 GitHub）" : "GitHub "}${useC ? "K 線" : "收盤線（K 線資料不足）"}・區間 <span class="${cls(chgP)}">${sgn(chgP, 1, "%")}</span>${nN ? `・📰 ${nN} 則（點 K 棒看）` : S.news === null ? "・📰 讀取中" : ""}`;
+  const kStamp = `最後一根 ${last[0].slice(5).replace("-", "/")}${lk ? "" : `・寫入 ${esc(((S.web && S.web.at) || "?").slice(5))}`}`;
+  $("#kInfo").innerHTML = `${lk ? "🌐 " + (mktOf(S.cur) === "otc" ? "櫃買" : "證交所") + " " : LIVE.mode === "live" && LIVE.kBusy[S.cur] ? "網路抓取中…（先顯示 GitHub）" : "GitHub "}${useC ? "K 線" : "收盤線（K 線資料不足）"}・區間 <span class="${cls(chgP)}">${sgn(chgP, 1, "%")}</span>・${kStamp}${tgt ? "・▼報告日 ┄目標價" : ""}${nN ? `・📰 ${nN} 則（點 K 棒看）` : S.news === null ? "・📰 讀取中" : ""}`;
   // 觸控／滑鼠：十字線
   const show = ev => {
     const rect = cv.getBoundingClientRect(), xx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
@@ -1153,11 +1300,28 @@ $("#btnSet").onclick = () => {
   document.querySelectorAll("#setSrc button").forEach(b => b.classList.toggle("on", b.dataset.s === LIVE.mode));
   const t = LS.get("theme", "auto");
   document.querySelectorAll("#setTheme button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  rpInfo();
   $("#settings").classList.add("show");
 };
 $("#setTheme").onclick = e => { const b = e.target.closest("button"); if(!b) return; document.querySelectorAll("#setTheme button").forEach(x => x.classList.toggle("on", x === b)); };
 $("#setSrc").onclick = e => { const b = e.target.closest("button"); if(!b) return; document.querySelectorAll("#setSrc button").forEach(x => x.classList.toggle("on", x === b)); };
 $("#setTest").onclick = () => testSources();
+$("#rpPick").onclick = () => $("#rpFile").click();
+$("#rpFile").onchange = e => {
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const j = JSON.parse(rd.result);
+      if(!j || j.kind !== "desknotes-research") throw new Error("不是 DeskNotes 研究包");
+      S.rp = j; LS.set("rpack", j); rpInfo(); toast("📦 已匯入研究包（" + (j.exported_at || "") + "）"); render();
+    }catch(err){ toast("⚠ 匯入失敗：" + err.message, 4000); }
+    e.target.value = "";
+  };
+  rd.readAsText(f, "utf-8");
+};
+$("#rpClear").onclick = () => { S.rp = null; LS.set("rpack", null); rpInfo(); toast("已清除研究包"); render(); };
+$("#jBody").onclick = e => { const tr = e.target.closest("tr.jrow"); if(!tr) return; const d = tr.dataset.d; S.jOpen.has(d) ? S.jOpen.delete(d) : S.jOpen.add(d); renderJournal(); };
 $("#setCancel").onclick = () => $("#settings").classList.remove("show");
 $("#setClear").onclick = () => { S.star.clear(); LS.set("star", []); toast("⭐ 我的清單已清空"); render(); };
 $("#setOk").onclick = () => {
