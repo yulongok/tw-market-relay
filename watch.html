@@ -122,6 +122,12 @@ h3{font-size:15px;margin:16px 2px 8px}
 .kbar{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
 .kbar .seg{flex:0 0 auto}
 #kc{width:100%;height:300px;display:block;touch-action:pan-y}
+.ksub{width:100%;height:74px;display:block;margin-top:4px;touch-action:pan-y}
+.rot svg{width:100%;height:auto;display:block;background:var(--panel);border-radius:12px}
+.btbl{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}
+.btbl th{color:var(--muted);font-weight:400;text-align:left;font-size:12.5px;padding:4px 6px;border-bottom:1px solid var(--line)}
+.btbl td{padding:6px;border-bottom:1px solid var(--line);text-align:left} .btbl td.n,.btbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.btbl tr[data-c]{cursor:pointer}
 .kn{margin-top:6px;font-size:13.5px}
 .kn .h{color:var(--muted);font-size:12.5px;margin:2px 0 4px}
 .kn a{display:block;padding:6px 8px;border-radius:8px;background:var(--row);border:1px solid var(--line);color:var(--text);margin-bottom:4px}
@@ -254,7 +260,7 @@ h3{font-size:15px;margin:16px 2px 8px}
 
   <section id="v-money" hidden>
     <div class="bar">
-      <div class="seg" id="mTab"><button data-t="flow">法人金額</button><button data-t="ind">產業流向</button><button data-t="ex">除權息</button></div>
+      <div class="seg" id="mTab"><button data-t="flow">法人金額</button><button data-t="ind">產業流向</button><button data-t="rot">輪動</button><button data-t="big">大戶</button><button data-t="ex">除權息</button></div>
     </div>
     <div id="mBody"></div>
   </section>
@@ -842,10 +848,83 @@ let mPlay = null;
 function renderMoney(){
   const M = S.money, m = S.web && S.web.money, box = $("#mBody");
   document.querySelectorAll("#mTab button").forEach(b => b.classList.toggle("on", b.dataset.t === M.tab));
+  if(M.tab === "big") return renderBig(box);
   if(!m){ box.innerHTML = '<div class="msg">web.json 沒有資金資料：要先上傳新版 web_export.py、tw_market_data.py 到私人 repo，GitHub 跑過一次才會有。</div>'; return; }
   if(M.tab === "flow") return renderFlow(m, box);
   if(M.tab === "ind") return renderInd(m, box);
+  if(M.tab === "rot") return renderRot(m, box);
   renderEx(m, box);
+}
+// ---------- 🐋 大戶（觀察股的 400 張大戶 4 週／單週變化；資料：web.json 每檔的 tdcc） ----------
+function mineCodes(){ const w = S.web || {}; return [...new Set([...(w.watch || []), ...S.star, ...S.added, ...((w.lists || []).flatMap(x => x.codes))])]; }
+function renderBig(box){
+  const w = S.web; if(!w){ box.innerHTML = '<div class="msg">還沒有 GitHub 資料。</div>'; return; }
+  const rows = [];
+  mineCodes().forEach(c => {
+    const s = w.stocks[c], t = s && s.tdcc; if(!t || t.length < 2) return;
+    const last = t[t.length - 1], b4 = t.length >= 5 ? t[t.length - 5] : t[0];
+    rows.push({c, name: s.name, w1: last[0], w4: b4[0], big: last[2], d1: last[2] - t[t.length - 2][2], d4: last[2] - b4[2]});
+  });
+  if(!rows.length){ box.innerHTML = '<div class="msg">web.json 還沒有集保資料：要先把新版 web_export.py 上傳到私人 repo（tw-market-src），GitHub 跑過一次才會有。</div>'; return; }
+  const up = rows.filter(r => r.d4 > 0).sort((a, b) => b.d4 - a.d4), dn = rows.filter(r => r.d4 <= 0).sort((a, b) => a.d4 - b.d4);
+  const w1 = rows.map(r => r.w1).sort().pop();
+  const tbl = (title, arr) => `<h4 style="margin:10px 4px 4px">${title}　<span class="muted" style="font-weight:400">${arr.length} 檔</span></h4>
+    <table class="btbl"><tr><th>代號</th><th>名稱</th><th class="n">大戶比</th><th class="n">4週</th><th class="n">單週</th></tr>
+    ${arr.map(r => `<tr data-c="${r.c}"><td class="muted">${r.c}</td><td><b>${esc(r.name)}</b></td><td class="n muted">${fmt(r.big, 1)}%</td>
+      <td class="n ${cls(r.d4)}"><b>${sgn(r.d4, 2)}</b></td><td class="n ${cls(r.d1)}">${sgn(r.d1, 2)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">這週沒有</td></tr>'}</table>`;
+  box.innerHTML = `<div class="muted" style="font-size:13px;margin:0 2px 6px">集保 ${esc(w1)}・觀察股 ${rows.length} 檔：集中 ${up.length}、鬆動 ${dn.length}・大戶＝400 張以上股東占集保比例，4週／單週＝變化（百分點）</div>` +
+    tbl("▲ 集中（大戶在買）", up) + tbl("▼ 鬆動（大戶在賣）", dn) +
+    '<div class="muted" style="font-size:12.5px">點一列看個股。全市場排行在電腦版「🔍 全市場篩選 → 🐋 大戶籌碼」。</div>';
+  box.querySelectorAll("tr[data-c]").forEach(tr => tr.onclick = () => openDetail(tr.dataset.c));
+}
+// ---------- 🌊 族群輪動（產業；資料：money.replay 近 20 天逐日三大法人金額，每 5 天一週） ----------
+const RQ = {"漲潮": ["--up", "流入且加速"], "輪動": ["--warn", "流入但放緩"], "觀望": ["--muted", "流出但放緩"], "退潮": ["--down", "流出且加速"]};
+const rquad = (x, y) => x >= 0 ? (y >= 0 ? "漲潮" : "輪動") : (y >= 0 ? "觀望" : "退潮");
+function renderRot(m, box){
+  const M = S.money, fr = m.replay || [];
+  const nw = Math.floor(fr.length / 5);
+  if(nw < 2){ box.innerHTML = '<div class="msg">逐日法人資料不到 10 天，還畫不出輪動（GitHub 每天補，近 20 天）。</div>'; return; }
+  const use = fr.slice(fr.length - nw * 5), weeks = [];
+  for(let k = 0; k < nw; k++) weeks.push(use.slice(k * 5, k * 5 + 5));
+  const mineInd = new Set(mineCodes().map(c => (S.web.stocks[c] || {}).ind).filter(Boolean));
+  const acc = {};
+  weeks.forEach((wk, k) => wk.forEach(f => f.rows.forEach(([nm, a]) => { (acc[nm] = acc[nm] || Array(nw).fill(0))[k] += a; })));
+  let items = Object.entries(acc).filter(([nm]) => !M.rotMine || mineInd.has(nm));
+  items.sort((a, b) => b[1].reduce((s, v) => s + Math.abs(v), 0) - a[1].reduce((s, v) => s + Math.abs(v), 0));
+  items = items.slice(0, M.rotMine ? 20 : 12);
+  const W = Math.max(320, box.clientWidth || 360), H = Math.round(W * 0.78), pad = 30;
+  const f = v => Math.sign(v) * Math.sqrt(Math.abs(v));
+  const pts = items.map(([nm, ws]) => [nm, ws, ws.slice(1).map((v, i) => [v, v - ws[i]])]);
+  const xm = Math.max(...pts.map(p => Math.abs(f(p[2][p[2].length - 1][0])))) * 1.15 || 1;
+  const ym = Math.max(...pts.map(p => Math.abs(f(p[2][p[2].length - 1][1])))) * 1.15 || 1;
+  const cl = t => Math.max(-1.04, Math.min(1.04, t));
+  const X = v => W / 2 + cl(f(v) / xm) * (W / 2 - pad), Y = v => H / 2 - cl(f(v) / ym) * (H / 2 - pad);
+  const big = Math.max(...items.map(([, ws]) => ws.reduce((s, v) => s + Math.abs(v), 0))) || 1;
+  let g = `<svg viewBox="0 0 ${W} ${H}" font-family="sans-serif"><line x1="${W / 2}" y1="6" x2="${W / 2}" y2="${H - 6}" stroke="${css("--line")}"/><line x1="6" y1="${H / 2}" x2="${W - 6}" y2="${H / 2}" stroke="${css("--line")}"/>`;
+  [["觀望", 10, 18, "start"], ["漲潮", W - 10, 18, "end"], ["退潮", 10, H - 10, "start"], ["輪動", W - 10, H - 10, "end"]].forEach(([q, x, y, a]) =>
+    g += `<text x="${x}" y="${y}" font-size="12.5" font-weight="700" text-anchor="${a}" fill="${css(RQ[q][0])}">● ${q} <tspan font-weight="400" fill="${css("--muted")}">${RQ[q][1]}</tspan></text>`);
+  g += `<text x="10" y="${H / 2 - 5}" font-size="11" fill="${css("--muted")}">← 流出</text><text x="${W - 10}" y="${H / 2 - 5}" font-size="11" text-anchor="end" fill="${css("--muted")}">流入 →</text>`;
+  const rows = [];
+  pts.slice().reverse().forEach(([nm, ws, ps]) => {
+    const [x, y] = ps[ps.length - 1], q = rquad(x, y), col = css(RQ[q][0]);
+    if(ps.length > 1) g += `<polyline points="${ps.map(([a, b]) => `${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join(" ")}" fill="none" stroke="${col}" stroke-opacity=".45" stroke-width="1.6" stroke-dasharray="3 3"/>` +
+      ps.slice(0, -1).map(([a, b]) => `<circle cx="${X(a).toFixed(1)}" cy="${Y(b).toFixed(1)}" r="2.5" fill="${col}" fill-opacity=".45"/>`).join("");
+    const r = 9 + 18 * Math.sqrt(ws.reduce((s, v) => s + Math.abs(v), 0) / big), nm2 = nm.length > 2 && nm.endsWith("業") ? nm.slice(0, -1) : nm;
+    g += `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" fill-opacity=".22" stroke="${col}" stroke-width="1.6"/>
+      <text x="${X(x).toFixed(1)}" y="${(Y(y) - 1).toFixed(1)}" font-size="11.5" font-weight="700" text-anchor="middle" fill="${css("--text")}">${esc(nm2.slice(0, 6))}</text>
+      <text x="${X(x).toFixed(1)}" y="${(Y(y) + 11).toFixed(1)}" font-size="10.5" text-anchor="middle" fill="${css("--muted")}">${sgn(x, 0)}</text>`;
+    rows.push([q, nm, x, y, ws.reduce((s, v) => s + v, 0)]);
+  });
+  g += "</svg>";
+  const ord = ["漲潮", "輪動", "觀望", "退潮"];
+  rows.sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]) || b[2] - a[2]);
+  box.innerHTML = `<div class="bar"><div class="seg" id="rMine"><button data-x="0" class="${M.rotMine ? "" : "on"}">全市場前 12</button><button data-x="1" class="${M.rotMine ? "on" : ""}">只看觀察股的產業</button></div></div>
+    <div class="muted" style="font-size:13px;margin:0 2px 6px">${esc(weeks[nw - 1][0].date.slice(5))}～${esc(weeks[nw - 1][4].date.slice(5))} 這週 vs 前 ${nw - 1} 週・三大法人買賣超（億）・虛線＝前幾週的位置</div>
+    <div class="rot">${g}</div>
+    <table class="btbl" style="margin-top:8px"><tr><th>象限</th><th>產業</th><th class="n">本週</th><th class="n">比上週</th><th class="n">近${nw}週</th></tr>
+    ${rows.map(([q, nm, x, y, s4]) => `<tr><td style="color:${css(RQ[q][0])}">${q}</td><td><b>${esc(nm)}</b></td><td class="n ${cls(x)}">${sgn(x, 0)}</td><td class="n ${cls(y)}">${sgn(y, 0)}</td><td class="n ${cls(s4)}">${sgn(s4, 0)}</td></tr>`).join("")}</table>
+    <div class="muted" style="font-size:12.5px">橫軸＝本週淨買超、縱軸＝比上週增減（加速／放緩）、泡泡大小＝近幾週金額；刻度用平方根壓縮。一週＝5 個交易日。只看方向，進出場仍以個股評估為準。</div>`;
+  box.querySelectorAll("#rMine button").forEach(b => b.onclick = () => { M.rotMine = b.dataset.x === "1"; LS.set("money", M); renderMoney(); });
 }
 function renderFlow(m, box){
   const f = m.flow;
@@ -1108,9 +1187,10 @@ function openDetail(c, keepScroll){
       }).join("")}</div>${(sg.gate || []).map(g => `<div class="warn" style="margin-top:6px">${esc(g)}</div>`).join("")}</div>`;
     }
   }
-  h += `<div class="sec"><h4>🕯 K 線 <span class="muted" style="font-weight:400;font-size:12.5px">橘＝月線　藍＝季線</span></h4>
+  h += `<div class="sec"><h4>🕯 K 線 <span class="muted" style="font-weight:400;font-size:12.5px">橘＝月線　藍＝季線　階梯＝ATR 追蹤線（紅支撐／綠壓力，▲▼翻轉）</span></h4>
     <div class="kbar"><div class="seg" id="kRange">${[[60, "3月"], [120, "6月"], [250, "1年"]].map(([n, t]) => `<button data-n="${n}" class="${S.krange == n ? "on" : ""}">${t}</button>`).join("")}</div>
     <span class="muted" id="kInfo" style="font-size:12.5px"></span></div><canvas id="kc"></canvas>
+    <canvas id="kt" class="ksub"></canvas><canvas id="kq" class="ksub"></canvas>
     <div class="kn" id="kNews"></div></div>`;
   if((s.tags || []).length){
     h += `<div class="sec"><h4>🏷 重點標記</h4>${s.tags.map(t => `<div><span class="pill ${t[2]}">${esc(t[1])}</span>${t[3] ? `<span class="muted" style="font-size:12.5px"> ${esc(t[3])}</span>` : ""}</div>`).join("")}</div>`;
@@ -1175,6 +1255,36 @@ function showNews(d, items){
   box.innerHTML = `<div class="h">📰 ${d}　${items.length} 則（收盤後的新聞算下一個交易日）</div>` + items.map(r =>
     `<a href="${esc(r[3] || "#")}" target="_blank" rel="noopener" class="${r[4] === "ann" ? "ann" : esc(r[5] || "")}">${esc(r[1])}<small>${esc(r[0].slice(5))}・${src[r[4]] || ""}・${esc(r[2] || "")}</small></a>`).join("");
 }
+// ATR 追蹤線（SuperTrend，10 日 ATR × 3）：rows＝[[d,o,h,l,c]] → [[線值, 方向]]（1 多方支撐、-1 空方壓力）；跟電腦版同一套
+function atrTrail(rows, n = 10, mult = 3){
+  const out = []; let atr = null, pc = null, up = null, dn = null, tr = 1; const trs = [];
+  rows.forEach((r, i) => {
+    const [, , h, l, c] = r, t = pc == null ? h - l : Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+    trs.push(t); atr = i < n ? trs.slice(-n).reduce((a, b) => a + b, 0) / Math.min(trs.length, n) : (atr * (n - 1) + t) / n;
+    const mid = (h + l) / 2, bu = mid + mult * atr, bd = mid - mult * atr;
+    if(i === 0){ up = bu; dn = bd; tr = c >= mid ? 1 : -1; }
+    else { up = pc <= up ? Math.min(bu, up) : bu; dn = pc >= dn ? Math.max(bd, dn) : bd;
+      if(tr === 1 && c < dn) tr = -1; else if(tr === -1 && c > up) tr = 1; }
+    out.push([tr === 1 ? dn : up, tr]); pc = c;
+  });
+  return out;
+}
+function emaArr(a, n){ const k = 2 / (n + 1); let e = null; return a.map(v => e = e == null ? v : v * k + e * (1 - k)); }
+function macdHist(c){ if(c.length < 35) return c.map(() => null); const e12 = emaArr(c, 12), e26 = emaArr(c, 26), dif = c.map((_, i) => e12[i] - e26[i]), sg = emaArr(dif, 9); return dif.map((d, i) => i < 33 ? null : d - sg[i]); }
+function drawSub(id, vals, title, dg, unit, empty, L, R, cw){
+  const cv = $("#" + id); if(!cv) return;
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  g.font = "11px sans-serif"; g.fillStyle = css("--text"); g.textAlign = "left"; g.textBaseline = "top"; g.fillText(title, L, 0);
+  const got = vals.filter(v => v != null);
+  if(!got.length){ g.fillStyle = css("--muted"); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(empty, W / 2, H / 2 + 6); return; }
+  const mx = Math.max(...got.map(Math.abs)) || 1, T = 15, B = H - 2, mid = (T + B) / 2;
+  g.strokeStyle = css("--line"); g.beginPath(); g.moveTo(L, mid); g.lineTo(W - R, mid); g.stroke();
+  vals.forEach((v, i) => { if(v == null) return; const y = mid - v / mx * (B - T) / 2, x = L + cw * (i + 0.5), bw = Math.max(1, cw * 0.62);
+    g.fillStyle = v >= 0 ? css("--up") : css("--down"); g.fillRect(x - bw / 2, Math.min(y, mid), bw, Math.max(1, Math.abs(y - mid))); });
+  const lv = [...vals].reverse().find(v => v != null);
+  g.font = "bold 12px sans-serif"; g.textBaseline = "middle"; g.fillStyle = lv >= 0 ? css("--up") : css("--down"); g.fillText(sgn(lv, dg) + unit, W - R + 4, mid);
+}
 function drawK(s){
   const cv = $("#kc"); if(!cv) return;
   ensureNews();
@@ -1196,6 +1306,13 @@ function drawK(s){
   // 📦 研究包：最新目標價虛線＋報告日標記（目標價也納入縱軸範圍）
   const rps = rpOf(S.cur), tgt = (rps.find(x => x.target_price != null) || {}).target_price;
   if(tgt){ lo = Math.min(lo, tgt); hi = Math.max(hi, tgt); }
+  // 階梯支撐／壓力（用全部 K 線算），K趨勢（MACD 柱）、K籌碼（法人買賣超 ÷ 成交量）
+  const tAll = useC ? atrTrail(oh) : [], tm = {}; oh.forEach((r, i) => { if(tAll[i]) tm[r[0]] = tAll[i]; });
+  const trail = rows.map(r => tm[r[0]] || null);
+  trail.forEach(t => { if(t){ lo = Math.min(lo, t[0]); hi = Math.max(hi, t[0]); } });
+  const mh = macdHist((useC ? oh : px).map(r => r[useC ? 4 : 1])), mhm = {};
+  (useC ? oh : px).forEach((r, i) => mhm[r[0]] = mh[i]);
+  const kcm = {}; (s.kc || []).forEach(([d, v]) => kcm[d] = v);
   const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
   const L = 6, R = 52, T = 8, B = 20, cw = (W - L - R) / rows.length;
   const X = i => L + cw * (i + 0.5), Y = v => T + (H - T - B) * (hi - v) / (hi - lo);
@@ -1216,6 +1333,24 @@ function drawK(s){
   [[0, "#f0a43a"], [1, "#5aa9ff"]].forEach(([k, col]) => {
     g.strokeStyle = col; g.lineWidth = 1.3; g.beginPath(); let on = false;
     rows.forEach((r, i) => { const v = (mm[r[0]] || [])[k]; if(v){ on ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); on = true; } }); g.stroke();
+  });
+  let segT = null; g.lineWidth = 1.8;
+  trail.forEach((t, i) => {
+    if(!t){ if(segT !== null) g.stroke(); segT = null; return; }
+    const x0 = L + cw * i, x1 = x0 + cw, y = Y(t[0]);
+    if(t[1] !== segT){ if(segT !== null) g.stroke(); g.strokeStyle = t[1] === 1 ? up : dn; g.beginPath(); g.moveTo(x0, y); segT = t[1]; }
+    else g.lineTo(x0, y);
+    g.lineTo(x1, y);
+  });
+  if(segT !== null) g.stroke();
+  g.lineWidth = 1;
+  trail.forEach((t, i) => {
+    if(!t || !i || !trail[i - 1] || trail[i - 1][1] === t[1]) return;
+    const x = X(i), r = rows[i], a = 5;
+    g.fillStyle = t[1] === 1 ? up : dn; g.beginPath();
+    if(t[1] === 1){ const y = Y(r[3]) + 4; g.moveTo(x, y); g.lineTo(x - a, y + a * 1.6); g.lineTo(x + a, y + a * 1.6); }
+    else { const y = Y(r[2]) - 4; g.moveTo(x, y); g.lineTo(x - a, y - a * 1.6); g.lineTo(x + a, y - a * 1.6); }
+    g.closePath(); g.fill();
   });
   if(tgt){
     const y = Y(tgt); g.save(); g.setLineDash([5, 4]); g.strokeStyle = css("--accent"); g.lineWidth = 1.2;
@@ -1242,14 +1377,17 @@ function drawK(s){
   });
   const last = rows[rows.length - 1], first = rows[0];
   const chgP = (last[4] / first[4] - 1) * 100;
+  drawSub("kt", rows.map(r => mhm[r[0]] ?? null), "K趨勢（MACD 柱，正＝多方）", 2, "", "K 線不到 35 天", L, R, cw);
+  drawSub("kq", rows.map(r => kcm[r[0]] ?? null), "K籌碼（三大法人買賣超 ÷ 成交量）", 1, "%", "沒有這檔的法人資料（要新版 web_export.py）", L, R, cw);
+  const lt = trail[trail.length - 1];
   const kStamp = `最後一根 ${last[0].slice(5).replace("-", "/")}${lk ? "" : `・寫入 ${esc(((S.web && S.web.at) || "?").slice(5))}`}`;
-  $("#kInfo").innerHTML = `${lk ? "🌐 " + (mktOf(S.cur) === "otc" ? "櫃買" : "證交所") + " " : LIVE.mode === "live" && LIVE.kBusy[S.cur] ? "網路抓取中…（先顯示 GitHub）" : "GitHub "}${useC ? "K 線" : "收盤線（K 線資料不足）"}・區間 <span class="${cls(chgP)}">${sgn(chgP, 1, "%")}</span>・${kStamp}${tgt ? "・▼報告日 ┄目標價" : ""}${nN ? `・📰 ${nN} 則（點 K 棒看）` : S.news === null ? "・📰 讀取中" : ""}`;
+  $("#kInfo").innerHTML = `${lk ? "🌐 " + (mktOf(S.cur) === "otc" ? "櫃買" : "證交所") + " " : LIVE.mode === "live" && LIVE.kBusy[S.cur] ? "網路抓取中…（先顯示 GitHub）" : "GitHub "}${useC ? "K 線" : "收盤線（K 線資料不足）"}・區間 <span class="${cls(chgP)}">${sgn(chgP, 1, "%")}</span>・${kStamp}${lt ? `・<span class="${lt[1] === 1 ? "up" : "down"}">${lt[1] === 1 ? "多方・支撐" : "空方・壓力"} ${fmt(lt[0], lt[0] > 100 ? 0 : 1)}</span>` : ""}${tgt ? "・▼報告日 ┄目標價" : ""}${nN ? `・📰 ${nN} 則（點 K 棒看）` : S.news === null ? "・📰 讀取中" : ""}`;
   // 觸控／滑鼠：十字線
   const show = ev => {
     const rect = cv.getBoundingClientRect(), xx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
     const i = Math.max(0, Math.min(rows.length - 1, Math.floor((xx - L) / cw)));
     const r = rows[i], m = mm[r[0]] || [];
-    $("#kInfo").innerHTML = `${r[0]}　${useC ? `開 ${gnum(r[1])} 高 ${gnum(r[2])} 低 ${gnum(r[3])} ` : ""}收 <b>${gnum(r[4])}</b>${m[0] ? `　月線 ${fmt(m[0], 1)}` : ""}${m[1] ? `　季線 ${fmt(m[1], 1)}` : ""}${nby[r[0]] ? `　📰 ${nby[r[0]].length} 則` : ""}`;
+    $("#kInfo").innerHTML = `${r[0]}　${useC ? `開 ${gnum(r[1])} 高 ${gnum(r[2])} 低 ${gnum(r[3])} ` : ""}收 <b>${gnum(r[4])}</b>${m[0] ? `　月線 ${fmt(m[0], 1)}` : ""}${m[1] ? `　季線 ${fmt(m[1], 1)}` : ""}${trail[i] ? `　${trail[i][1] === 1 ? "支撐" : "壓力"} ${fmt(trail[i][0], 1)}` : ""}${mhm[r[0]] != null ? `　K趨勢 ${sgn(mhm[r[0]], 2)}` : ""}${kcm[r[0]] != null ? `　K籌碼 ${sgn(kcm[r[0]], 1)}%` : ""}${nby[r[0]] ? `　📰 ${nby[r[0]].length} 則` : ""}`;
     showNews(r[0], nby[r[0]]);
   };
   cv.onmousemove = show; cv.ontouchstart = show; cv.ontouchmove = show;
