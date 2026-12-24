@@ -9,17 +9,17 @@
 :root{
   --bg:#15181f; --panel:#1d212a; --row:#222733; --row2:#262c39; --line:#323949; --text:#e6e9ef; --muted:#8b93a5;
   --up:#ff5b5b; --down:#3ecf6e; --flat:#c9ced8; --accent:#5aa9ff; --warn:#f0a43a; --stale:#ff6b6b; --pink:#ffd0e0; --ink:#5a1030;
-  --chip:#2b3242; --shadow:0 6px 24px rgba(0,0,0,.35);
+  --chip:#2b3242; --shadow:0 6px 24px rgba(0,0,0,.35); --tup:#f5a3b5; --tdn:#ffe14d;
 }
 @media (prefers-color-scheme: light){
   :root:not([data-theme="dark"]){
     --bg:#f3f5f9; --panel:#ffffff; --row:#ffffff; --row2:#f6f8fb; --line:#dfe3ea; --text:#1d2330; --muted:#6b7385;
-    --up:#d93636; --down:#1a9d4b; --flat:#4a5161; --accent:#1f6fd1; --warn:#c77a10; --chip:#eef1f6; --shadow:0 6px 24px rgba(0,0,0,.12);
+    --up:#d93636; --down:#1a9d4b; --flat:#4a5161; --accent:#1f6fd1; --warn:#c77a10; --chip:#eef1f6; --shadow:0 6px 24px rgba(0,0,0,.12); --tup:#e07a93; --tdn:#c9a000;
   }
 }
 :root[data-theme="light"]{
   --bg:#f3f5f9; --panel:#ffffff; --row:#ffffff; --row2:#f6f8fb; --line:#dfe3ea; --text:#1d2330; --muted:#6b7385;
-  --up:#d93636; --down:#1a9d4b; --flat:#4a5161; --accent:#1f6fd1; --warn:#c77a10; --chip:#eef1f6; --shadow:0 6px 24px rgba(0,0,0,.12);
+  --up:#d93636; --down:#1a9d4b; --flat:#4a5161; --accent:#1f6fd1; --warn:#c77a10; --chip:#eef1f6; --shadow:0 6px 24px rgba(0,0,0,.12); --tup:#e07a93; --tdn:#c9a000;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
@@ -1187,7 +1187,7 @@ function openDetail(c, keepScroll){
       }).join("")}</div>${(sg.gate || []).map(g => `<div class="warn" style="margin-top:6px">${esc(g)}</div>`).join("")}</div>`;
     }
   }
-  h += `<div class="sec"><h4>🕯 K 線 <span class="muted" style="font-weight:400;font-size:12.5px">橘＝月線　藍＝季線　階梯＝ATR 追蹤線（紅支撐／綠壓力，▲▼翻轉）</span></h4>
+  h += `<div class="sec"><h4>🕯 K 線 <span class="muted" style="font-weight:400;font-size:12.5px">橘＝月線　藍＝季線　階梯＝ATR 追蹤線（粉紅支撐／黃壓力，▲▼翻轉）</span></h4>
     <div class="kbar"><div class="seg" id="kRange">${[[60, "3月"], [120, "6月"], [250, "1年"]].map(([n, t]) => `<button data-n="${n}" class="${S.krange == n ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="seg"><button id="kRel" class="${S.krel ? "on" : ""}">📈 相對大盤</button></div>
     <span class="muted" id="kInfo" style="font-size:12.5px"></span></div><canvas id="kc"></canvas>
@@ -1364,11 +1364,12 @@ function drawK(s){
     g.strokeStyle = col; g.lineWidth = 1.3; g.beginPath(); let on = false;
     rows.forEach((r, i) => { const v = (mm[r[0]] || [])[k]; if(v){ on ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); on = true; } }); g.stroke();
   });
+  const tUp = css("--tup"), tDn = css("--tdn");      // 追蹤線：支撐淡粉紅、壓力黃
   let segT = null; g.lineWidth = 1.8;
   trail.forEach((t, i) => {
     if(!t){ if(segT !== null) g.stroke(); segT = null; return; }
     const x0 = L + cw * i, x1 = x0 + cw, y = Y(t[0]);
-    if(t[1] !== segT){ if(segT !== null) g.stroke(); g.strokeStyle = t[1] === 1 ? up : dn; g.beginPath(); g.moveTo(x0, y); segT = t[1]; }
+    if(t[1] !== segT){ if(segT !== null) g.stroke(); g.strokeStyle = t[1] === 1 ? tUp : tDn; g.beginPath(); g.moveTo(x0, y); segT = t[1]; }
     else g.lineTo(x0, y);
     g.lineTo(x1, y);
   });
@@ -1377,7 +1378,7 @@ function drawK(s){
   trail.forEach((t, i) => {
     if(!t || !i || !trail[i - 1] || trail[i - 1][1] === t[1]) return;
     const x = X(i), r = rows[i], a = 5;
-    g.fillStyle = t[1] === 1 ? up : dn; g.beginPath();
+    g.fillStyle = t[1] === 1 ? tUp : tDn; g.beginPath();
     if(t[1] === 1){ const y = Y(r[3]) + 4; g.moveTo(x, y); g.lineTo(x - a, y + a * 1.6); g.lineTo(x + a, y + a * 1.6); }
     else { const y = Y(r[2]) - 4; g.moveTo(x, y); g.lineTo(x - a, y - a * 1.6); g.lineTo(x + a, y - a * 1.6); }
     g.closePath(); g.fill();
@@ -1428,7 +1429,7 @@ function drawK(s){
   const kStamp = `最後一根 ${last[0].slice(5).replace("-", "/")}${lk ? "" : `・寫入 ${esc(((S.web && S.web.at) || "?").slice(5))}`}`;
   const lr = rel && rel[rel.length - 1];
   const relTxt = S.krel ? (lr && lr[1] != null ? `📈 個股 <span class="${cls(lr[0])}">${sgn(lr[0], 1, "%")}</span>｜大盤 <span class="${cls(lr[1])}">${sgn(lr[1], 1, "%")}</span>｜超額 <span class="${cls(lr[0] - lr[1])}">${sgn(lr[0] - lr[1], 1, "%")}</span>・` : "📈 大盤資料不夠（要新版 web_export.py）・") : "";
-  $("#kInfo").innerHTML = relTxt + `${lk ? "🌐 " + (mktOf(S.cur) === "otc" ? "櫃買" : "證交所") + " " : LIVE.mode === "live" && LIVE.kBusy[S.cur] ? "網路抓取中…（先顯示 GitHub）" : "GitHub "}${useC ? "K 線" : "收盤線（K 線資料不足）"}・區間 <span class="${cls(chgP)}">${sgn(chgP, 1, "%")}</span>・${kStamp}${lt ? `・<span class="${lt[1] === 1 ? "up" : "down"}">${lt[1] === 1 ? "多方・支撐" : "空方・壓力"} ${fmt(lt[0], lt[0] > 100 ? 0 : 1)}</span>` : ""}${tgt ? "・▼報告日 ┄目標價" : ""}${nN ? `・📰 ${nN} 則（點 K 棒看）` : S.news === null ? "・📰 讀取中" : ""}`;
+  $("#kInfo").innerHTML = relTxt + `${lk ? "🌐 " + (mktOf(S.cur) === "otc" ? "櫃買" : "證交所") + " " : LIVE.mode === "live" && LIVE.kBusy[S.cur] ? "網路抓取中…（先顯示 GitHub）" : "GitHub "}${useC ? "K 線" : "收盤線（K 線資料不足）"}・區間 <span class="${cls(chgP)}">${sgn(chgP, 1, "%")}</span>・${kStamp}${lt ? `・<span style="color:var(${lt[1] === 1 ? "--tup" : "--tdn"})">${lt[1] === 1 ? "多方・支撐" : "空方・壓力"} ${fmt(lt[0], lt[0] > 100 ? 0 : 1)}</span>` : ""}${tgt ? "・▼報告日 ┄目標價" : ""}${nN ? `・📰 ${nN} 則（點 K 棒看）` : S.news === null ? "・📰 讀取中" : ""}`;
   // 觸控／滑鼠：十字線
   const show = ev => {
     const rect = cv.getBoundingClientRect(), xx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
