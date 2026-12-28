@@ -124,6 +124,11 @@ h3{font-size:15px;margin:16px 2px 8px}
 #kc{width:100%;height:300px;display:block;touch-action:pan-y}
 .ksub{width:100%;height:74px;display:block;margin-top:4px;touch-action:pan-y}
 .rot svg{width:100%;height:auto;display:block;background:var(--panel);border-radius:12px}
+.rot .q4{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rot .qc{background:var(--panel);border-radius:12px;padding:8px 10px;min-height:120px}
+.rot .qh{font-weight:700;font-size:14px;margin-bottom:4px}.rot .qh small{font-weight:400;color:var(--muted);font-size:11.5px}
+.rot .qr{display:flex;justify-content:space-between;gap:6px;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.rot .sm3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.rot .scell{background:var(--panel);border-radius:10px;padding:4px;cursor:pointer}
+.rot .scell svg{background:transparent}.rot .sn{font-size:11.5px;font-weight:700;margin:2px 4px 0;display:flex;justify-content:space-between}
 .btbl{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}
 .btbl th{color:var(--muted);font-weight:400;text-align:left;font-size:12.5px;padding:4px 6px;border-bottom:1px solid var(--line)}
 .btbl td{padding:6px;border-bottom:1px solid var(--line);text-align:left} .btbl td.n,.btbl th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -882,49 +887,138 @@ const RQ = {"漲潮": ["--up", "流入且加速"], "輪動": ["--warn", "流入�
 const rquad = (x, y) => x >= 0 ? (y >= 0 ? "漲潮" : "輪動") : (y >= 0 ? "觀望" : "退潮");
 function renderRot(m, box){
   const M = S.money, fr = m.replay || [];
-  const nw = Math.floor(fr.length / 5);
-  if(nw < 2){ box.innerHTML = '<div class="msg">逐日法人資料不到 10 天，還畫不出輪動（GitHub 每天補，近 20 天）。</div>'; return; }
-  const use = fr.slice(fr.length - nw * 5), weeks = [];
-  for(let k = 0; k < nw; k++) weeks.push(use.slice(k * 5, k * 5 + 5));
+  if(fr.length < 10){ box.innerHTML = '<div class="msg">逐日法人資料不到 10 天，還畫不出輪動（GitHub 每天補，近 20 天）。</div>'; return; }
+  // 每一格＝某一天往回 5 個交易日的三大法人合計（x），y＝x 減前一個 5 日（加速／放緩）
   const mineInd = new Set(mineCodes().map(c => (S.web.stocks[c] || {}).ind).filter(Boolean));
-  const acc = {};
-  weeks.forEach((wk, k) => wk.forEach(f => f.rows.forEach(([nm, a]) => { (acc[nm] = acc[nm] || Array(nw).fill(0))[k] += a; })));
-  let items = Object.entries(acc).filter(([nm]) => !M.rotMine || mineInd.has(nm));
-  items.sort((a, b) => b[1].reduce((s, v) => s + Math.abs(v), 0) - a[1].reduce((s, v) => s + Math.abs(v), 0));
+  const day = {};
+  fr.forEach((f, t) => f.rows.forEach(([nm, a]) => { (day[nm] = day[nm] || Array(fr.length).fill(0))[t] = a || 0; }));
+  const sum = (a, i, j) => { let s = 0; for(let k = i; k <= j; k++) s += a[k]; return s; };
+  const T = []; for(let t = 9; t < fr.length; t++) T.push(t);
+  let items = Object.entries(day).filter(([nm]) => !M.rotMine || mineInd.has(nm))
+    .map(([nm, a]) => [nm, T.map(t => { const x = sum(a, t - 4, t); return [x, x - sum(a, t - 9, t - 5)]; })]);
+  const last = T.length - 1;
+  items.sort((a, b) => Math.abs(b[1][last][0]) + Math.abs(b[1][last][1]) * 0.5 - Math.abs(a[1][last][0]) - Math.abs(a[1][last][1]) * 0.5);
   items = items.slice(0, M.rotMine ? 20 : 12);
-  const W = Math.max(320, box.clientWidth || 360), H = Math.round(W * 0.78), pad = 30;
-  const f = v => Math.sign(v) * Math.sqrt(Math.abs(v));
-  const pts = items.map(([nm, ws]) => [nm, ws, ws.slice(1).map((v, i) => [v, v - ws[i]])]);
-  const xm = Math.max(...pts.map(p => Math.abs(f(p[2][p[2].length - 1][0])))) * 1.15 || 1;
-  const ym = Math.max(...pts.map(p => Math.abs(f(p[2][p[2].length - 1][1])))) * 1.15 || 1;
-  const cl = t => Math.max(-1.04, Math.min(1.04, t));
-  const X = v => W / 2 + cl(f(v) / xm) * (W / 2 - pad), Y = v => H / 2 - cl(f(v) / ym) * (H / 2 - pad);
-  const big = Math.max(...items.map(([, ws]) => ws.reduce((s, v) => s + Math.abs(v), 0))) || 1;
-  let g = `<svg viewBox="0 0 ${W} ${H}" font-family="sans-serif"><line x1="${W / 2}" y1="6" x2="${W / 2}" y2="${H - 6}" stroke="${css("--line")}"/><line x1="6" y1="${H / 2}" x2="${W - 6}" y2="${H / 2}" stroke="${css("--line")}"/>`;
-  [["觀望", 10, 18, "start"], ["漲潮", W - 10, 18, "end"], ["退潮", 10, H - 10, "start"], ["輪動", W - 10, H - 10, "end"]].forEach(([q, x, y, a]) =>
-    g += `<text x="${x}" y="${y}" font-size="12.5" font-weight="700" text-anchor="${a}" fill="${css(RQ[q][0])}">● ${q} <tspan font-weight="400" fill="${css("--muted")}">${RQ[q][1]}</tspan></text>`);
-  g += `<text x="10" y="${H / 2 - 5}" font-size="11" fill="${css("--muted")}">← 流出</text><text x="${W - 10}" y="${H / 2 - 5}" font-size="11" text-anchor="end" fill="${css("--muted")}">流入 →</text>`;
-  const rows = [];
-  pts.slice().reverse().forEach(([nm, ws, ps]) => {
-    const [x, y] = ps[ps.length - 1], q = rquad(x, y), col = css(RQ[q][0]);
-    if(ps.length > 1) g += `<polyline points="${ps.map(([a, b]) => `${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join(" ")}" fill="none" stroke="${col}" stroke-opacity=".45" stroke-width="1.6" stroke-dasharray="3 3"/>` +
-      ps.slice(0, -1).map(([a, b]) => `<circle cx="${X(a).toFixed(1)}" cy="${Y(b).toFixed(1)}" r="2.5" fill="${col}" fill-opacity=".45"/>`).join("");
-    const r = 9 + 18 * Math.sqrt(ws.reduce((s, v) => s + Math.abs(v), 0) / big), nm2 = nm.length > 2 && nm.endsWith("業") ? nm.slice(0, -1) : nm;
-    g += `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" fill-opacity=".22" stroke="${col}" stroke-width="1.6"/>
-      <text x="${X(x).toFixed(1)}" y="${(Y(y) - 1).toFixed(1)}" font-size="11.5" font-weight="700" text-anchor="middle" fill="${css("--text")}">${esc(nm2.slice(0, 6))}</text>
-      <text x="${X(x).toFixed(1)}" y="${(Y(y) + 11).toFixed(1)}" font-size="10.5" text-anchor="middle" fill="${css("--muted")}">${sgn(x, 0)}</text>`;
-    rows.push([q, nm, x, y, ws.reduce((s, v) => s + v, 0)]);
-  });
-  g += "</svg>";
-  const ord = ["漲潮", "輪動", "觀望", "退潮"];
-  rows.sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]) || b[2] - a[2]);
-  box.innerHTML = `<div class="bar"><div class="seg" id="rMine"><button data-x="0" class="${M.rotMine ? "" : "on"}">全市場前 12</button><button data-x="1" class="${M.rotMine ? "on" : ""}">只看觀察股的產業</button></div></div>
-    <div class="muted" style="font-size:13px;margin:0 2px 6px">${esc(weeks[nw - 1][0].date.slice(5))}～${esc(weeks[nw - 1][4].date.slice(5))} 這週 vs 前 ${nw - 1} 週・三大法人買賣超（億）・虛線＝前幾週的位置</div>
-    <div class="rot">${g}</div>
-    <table class="btbl" style="margin-top:8px"><tr><th>象限</th><th>產業</th><th class="n">本週</th><th class="n">比上週</th><th class="n">近${nw}週</th></tr>
-    ${rows.map(([q, nm, x, y, s4]) => `<tr><td style="color:${css(RQ[q][0])}">${q}</td><td><b>${esc(nm)}</b></td><td class="n ${cls(x)}">${sgn(x, 0)}</td><td class="n ${cls(y)}">${sgn(y, 0)}</td><td class="n ${cls(s4)}">${sgn(s4, 0)}</td></tr>`).join("")}</table>
-    <div class="muted" style="font-size:12.5px">橫軸＝本週淨買超、縱軸＝比上週增減（加速／放緩）、泡泡大小＝近幾週金額；刻度用平方根壓縮。一週＝5 個交易日。只看方向，進出場仍以個股評估為準。</div>`;
-  box.querySelectorAll("#rMine button").forEach(b => b.onclick = () => { M.rotMine = b.dataset.x === "1"; LS.set("money", M); renderMoney(); });
+  items.forEach((it, i) => it.push(i + 1));                         // 編號：依最新一格的份量排
+  const W = Math.max(320, box.clientWidth || 360), H = Math.round(W * 0.9), pad = 26, G = 74;   // G＝兩側放名稱的欄寬
+  // 刻度：asinh（小的拉開、大的壓縮），尺度取所有格子的中位數，整段動畫用同一個刻度
+  const med = a => { const s = a.filter(v => v > 0).sort((p, q) => p - q); return s.length ? s[Math.floor(s.length / 2)] : 1; };
+  const sx = med(items.flatMap(it => it[1].map(p => Math.abs(p[0])))) * 0.6 || 1;
+  const sy = med(items.flatMap(it => it[1].map(p => Math.abs(p[1])))) * 0.6 || 1;
+  const fx = v => Math.asinh(v / sx), fy = v => Math.asinh(v / sy);
+  const xm = Math.max(...items.flatMap(it => it[1].map(p => Math.abs(fx(p[0]))))) * 1.08 || 1;
+  const ym = Math.max(...items.flatMap(it => it[1].map(p => Math.abs(fy(p[1]))))) * 1.08 || 1;
+  const X = v => W / 2 + fx(v) / xm * (W / 2 - G - 10), Y = v => H / 2 - fy(v) / ym * (H / 2 - pad);
+  const big = Math.max(...items.map(it => Math.max(...it[1].map(p => Math.abs(p[0]))))) || 1;
+  const R = v => 7 + 9 * Math.sqrt(Math.min(1, Math.abs(v) / big));
+  const short = nm => (nm.length > 2 && nm.endsWith("業") ? nm.slice(0, -1) : nm).slice(0, 6);
+  const st = M.rotPos == null || M.rotPos > last ? {p: last} : {p: M.rotPos};
+  let sel = M.rotSel || null, playing = false, raf = 0;
+  const dlab = t => { const a = fr[t - 4].date.slice(5).replace("-", "/"), b = fr[t].date.slice(5).replace("-", "/"); return `${a}～${b}`; };
+  const VIEW = M.rotView || "bubble";
+  box.innerHTML = `<div class="bar"><div class="seg" id="rMine"><button data-x="0" class="${M.rotMine ? "" : "on"}">全市場前 12</button><button data-x="1" class="${M.rotMine ? "on" : ""}">只看觀察股的產業</button></div>
+      <div class="seg" id="rView">${[["bubble", "泡泡圖"], ["quad", "四象限"], ["small", "小圖"]].map(([v, t]) => `<button data-v="${v}" class="${VIEW === v ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <div class="bar" style="gap:8px;align-items:center"><div class="seg"><button id="rPlay" class="on" style="min-width:76px">▶ 播放</button></div>
+      <input type="range" id="rPos" min="0" max="${last}" step="1" value="${Math.round(st.p)}" style="flex:1">
+      <span class="num" id="rDate" style="font-size:13px;white-space:nowrap"></span></div>
+    <div class="rot" id="rSvg"></div>
+    <div class="muted" style="font-size:12.5px;margin:4px 2px">${VIEW === "bubble" ? "名稱排在兩側，細線連到自己的泡泡。" : VIEW === "quad" ? "「← 從退潮」＝5 天前在哪一格。" : "每格同一套座標：虛線＝到這一天為止的移動，實心點＝這一天。"}點產業（圖上或下表）＝只亮那一個${VIEW === "bubble" ? "並畫出移動軌跡" : ""}；再點一次取消。</div>
+    <div id="rTbl"></div>
+    <div class="muted" style="font-size:12.5px">橫軸＝近 5 個交易日三大法人淨買超（億）、縱軸＝比前 5 日增減（加速／放緩）、泡泡大小＝金額；刻度把小數字拉開、大數字壓縮。播放＝逐日往前推（每一格都是當天往回 5 日）。只看方向，進出場仍以個股評估為準。</div>`;
+  const pos = (it, p) => { const i = Math.floor(p), j = Math.min(last, i + 1), f = p - i, a = it[1][i], b = it[1][j];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+  function drawAlt(ti){                                           // 四象限清單／每個產業一張小圖（同一個時間點）
+    const ord = ["觀望", "漲潮", "退潮", "輪動"];
+    if(VIEW === "quad"){
+      const by = {}; ord.forEach(q => by[q] = []);
+      items.forEach(it => { const [x, y] = it[1][ti], q = rquad(x, y), pv = it[1][Math.max(0, ti - 5)], pq = rquad(pv[0], pv[1]);
+        by[q].push([it[0], x, ti >= 5 && pq !== q ? pq : null]); });
+      $("#rSvg").innerHTML = `<div class="q4">${ord.map(q => `<div class="qc"><div class="qh" style="color:${css(RQ[q][0])}">● ${q} <small>${RQ[q][1]}</small></div>
+        ${by[q].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([n, x, from]) => `<div class="qr" data-n="${esc(n)}" style="${sel && sel !== n ? "opacity:.35" : ""}"><span>${esc(short(n).slice(0, 4))}${from ? ` <small class="muted">← 從${from}</small>` : ""}</span><b style="color:${css(RQ[q][0])}">${sgn(x, 0)}</b></div>`).join("") || '<div class="muted" style="font-size:12px">（無）</div>'}</div>`).join("")}</div>`;
+      return;
+    }
+    const w = 110, h = 84;
+    $("#rSvg").innerHTML = `<div class="sm3">${items.map(it => {
+      const XX = v => w / 2 + fx(v) / xm * (w / 2 - 6), YY = v => h / 2 - fy(v) / ym * (h / 2 - 6), [x, y] = it[1][ti], col = css(RQ[rquad(x, y)][0]);
+      const pts = it[1].slice(0, ti + 1).map(([a, b]) => `${XX(a).toFixed(1)},${YY(b).toFixed(1)}`).join(" ");
+      return `<div class="scell" data-n="${esc(it[0])}" style="${sel && sel !== it[0] ? "opacity:.35" : ""}"><div class="sn"><span>${esc(short(it[0]).slice(0, 4))}</span><span style="color:${col}">${sgn(x, 0)}</span></div>
+        <svg viewBox="0 0 ${w} ${h}" width="100%"><line x1="${w / 2}" y1="2" x2="${w / 2}" y2="${h - 2}" stroke="${css("--line")}"/><line x1="2" y1="${h / 2}" x2="${w - 2}" y2="${h / 2}" stroke="${css("--line")}"/>
+        <polyline points="${pts}" fill="none" stroke="${col}" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="3 2"/><circle cx="${XX(x).toFixed(1)}" cy="${YY(y).toFixed(1)}" r="4.5" fill="${col}"/></svg></div>`; }).join("")}</div>`;
+  }
+  function draw(){
+    const p = st.p, ti = Math.round(p);
+    if(VIEW !== "bubble"){
+      drawAlt(ti); $("#rDate").textContent = dlab(T[ti]); $("#rPos").value = ti;
+      if(!playing || ti !== draw.lastTi) table(ti);
+      draw.lastTi = ti; return;
+    }
+    let g = `<svg viewBox="0 0 ${W} ${H}" font-family="sans-serif"><line x1="${W / 2}" y1="6" x2="${W / 2}" y2="${H - 6}" stroke="${css("--line")}"/><line x1="6" y1="${H / 2}" x2="${W - 6}" y2="${H / 2}" stroke="${css("--line")}"/>`;
+    [["觀望", 10, 18, "start"], ["漲潮", W - 10, 18, "end"], ["退潮", 10, H - 10, "start"], ["輪動", W - 10, H - 10, "end"]].forEach(([q, x, y, a]) =>
+      g += `<text x="${x}" y="${y}" font-size="12.5" font-weight="700" text-anchor="${a}" fill="${css(RQ[q][0])}">● ${q} <tspan font-weight="400" fill="${css("--muted")}">${RQ[q][1]}</tspan></text>`);
+    const P = items.map(it => { const [x, y] = pos(it, p); return {it, x, y, cx: X(x), cy: Y(y), r: R(x), q: rquad(x, y)}; });
+    if(sel){                                                        // 選到的那個：畫出到目前為止的軌跡
+      const it = items.find(z => z[0] === sel);
+      if(it){ const col = css(RQ[rquad(...pos(it, p))][0]), pts = it[1].slice(0, ti + 1).map(([a, b]) => `${X(a).toFixed(1)},${Y(b).toFixed(1)}`);
+        g += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 3" stroke-opacity=".8"/>` +
+          it[1].slice(0, ti + 1).map(([a, b], k) => `<circle cx="${X(a).toFixed(1)}" cy="${Y(b).toFixed(1)}" r="2.6" fill="${col}"/>${k === 0 ? `<text x="${(X(a) + 4).toFixed(1)}" y="${(Y(b) - 4).toFixed(1)}" font-size="10" fill="${css("--muted")}">${dlab(T[0]).split("～")[1]}</text>` : ""}`).join(""); }
+    }
+    // 名稱：右半邊的泡泡排到右側欄、左半邊排到左側欄，依高度排序後往下推開（間距 15），再用細線連回泡泡
+    const LH = 15, top0 = 26, bot0 = H - 20;
+    const side = (arr, right) => {
+      arr.sort((a, b) => a.cy - b.cy);
+      const ys = arr.map(o => Math.min(bot0, Math.max(top0, o.cy)));
+      for(let k = 1; k < ys.length; k++) ys[k] = Math.max(ys[k], ys[k - 1] + LH);
+      if(ys.length && ys[ys.length - 1] > bot0){                // 推到底超出：從底部往上擠回來
+        ys[ys.length - 1] = bot0;
+        for(let k = ys.length - 2; k >= 0; k--) ys[k] = Math.min(ys[k], ys[k + 1] - LH);
+      }
+      arr.forEach((o, k) => {
+        const y = ys[k], col = css(RQ[o.q][0]), dim = sel && o.it[0] !== sel;
+        const lx = right ? W - G + 2 : G - 2, ex = o.cx + (right ? o.r : -o.r);
+        g += `<g data-n="${esc(o.it[0])}" style="cursor:pointer" opacity="${dim ? 0.3 : 1}">
+          <polyline points="${ex.toFixed(1)},${o.cy.toFixed(1)} ${(right ? lx - 8 : lx + 8).toFixed(1)},${y.toFixed(1)} ${lx.toFixed(1)},${y.toFixed(1)}" fill="none" stroke="${col}" stroke-opacity=".55" stroke-width="1"/>
+          <text x="${(right ? lx + 2 : lx - 2).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="11" font-weight="700" text-anchor="${right ? "start" : "end"}" fill="${css("--text")}">${esc(short(o.it[0]).slice(0, 4))}<tspan font-weight="400" fill="${col}"> ${sgn(o.x, 0)}</tspan></text></g>`;
+      });
+    };
+    side(P.filter(o => o.cx >= W / 2), true);
+    side(P.filter(o => o.cx < W / 2), false);
+    P.slice().sort((a, b) => b.r - a.r).forEach(o => {
+      const col = css(RQ[o.q][0]), dim = sel && o.it[0] !== sel;
+      g += `<circle data-n="${esc(o.it[0])}" style="cursor:pointer" opacity="${dim ? 0.28 : 1}" cx="${o.cx.toFixed(1)}" cy="${o.cy.toFixed(1)}" r="${o.r.toFixed(1)}" fill="${col}" fill-opacity=".3" stroke="${col}" stroke-width="1.6"/>`;
+    });
+    $("#rSvg").innerHTML = g + "</svg>";
+    $("#rDate").textContent = dlab(T[ti]);
+    $("#rPos").value = ti;
+    if(!playing || ti !== draw.lastTi) table(ti);
+    draw.lastTi = ti;
+  }
+  function table(ti){
+    const ord = ["漲潮", "輪動", "觀望", "退潮"];
+    const rows = items.map(it => { const [x, y] = it[1][ti]; return [rquad(x, y), it, x, y]; })
+      .sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]) || b[2] - a[2]);
+    $("#rTbl").innerHTML = `<table class="btbl" style="margin-top:8px"><tr><th>象限</th><th>產業</th><th class="n">近5日</th><th class="n">比前5日</th></tr>
+      ${rows.map(([q, it, x, y]) => `<tr data-n="${esc(it[0])}" style="cursor:pointer;${sel === it[0] ? "background:var(--chip)" : ""}"><td style="color:${css(RQ[q][0])}">${q}</td><td><b>${esc(it[0])}</b></td><td class="n ${cls(x)}">${sgn(x, 0)}</td><td class="n ${cls(y)}">${sgn(y, 0)}</td></tr>`).join("")}</table>`;
+  }
+  const pick = e => { const t = e.target.closest("[data-n]"); if(!t) return;
+    sel = sel === t.dataset.n ? null : t.dataset.n; M.rotSel = sel; LS.set("money", M); draw(); table(Math.round(st.p)); };
+  $("#rSvg").onclick = pick; $("#rTbl").onclick = pick;
+  const stop = () => { playing = false; cancelAnimationFrame(raf); $("#rPlay").textContent = "▶ 播放"; M.rotPos = Math.round(st.p); LS.set("money", M); };
+  $("#rPlay").onclick = () => {
+    if(playing){ stop(); return; }
+    if(st.p >= last) st.p = 0;
+    playing = true; $("#rPlay").textContent = "⏸ 暫停";
+    let t0 = null;
+    const step = ts => { if(!playing || !document.body.contains(box)) return;
+      if(t0 != null) st.p = Math.min(last, st.p + (ts - t0) / 900);   // 一天 0.9 秒
+      t0 = ts; draw();
+      if(st.p >= last){ stop(); draw(); return; }
+      raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  };
+  $("#rPos").oninput = e => { if(playing) stop(); st.p = +e.target.value; M.rotPos = st.p; LS.set("money", M); draw(); };
+  box.querySelectorAll("#rMine button").forEach(b => b.onclick = () => { stop(); M.rotMine = b.dataset.x === "1"; LS.set("money", M); renderMoney(); });
+  box.querySelectorAll("#rView button").forEach(b => b.onclick = () => { stop(); M.rotView = b.dataset.v; LS.set("money", M); renderMoney(); });
+  draw();
 }
 function renderFlow(m, box){
   const f = m.flow;
