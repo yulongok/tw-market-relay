@@ -43,6 +43,7 @@ nav button{flex:1;white-space:nowrap;border:0;background:transparent;padding:9px
 nav button.on{color:var(--text);border-bottom-color:var(--accent)}
 main{max-width:1180px;margin:0 auto;padding:10px 10px calc(30px + env(safe-area-inset-bottom))}
 .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+#mTab,#kwW{max-width:100%;overflow-x:auto;scrollbar-width:none}#mTab::-webkit-scrollbar,#kwW::-webkit-scrollbar{display:none}#mTab button,#kwW button{flex:0 0 auto;padding:6px 10px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
 .seg button{white-space:nowrap;border:0;background:transparent;padding:6px 11px;cursor:pointer;color:var(--muted)}
 .seg button.on{background:var(--accent);color:#fff}
@@ -265,7 +266,7 @@ h3{font-size:15px;margin:16px 2px 8px}
 
   <section id="v-money" hidden>
     <div class="bar">
-      <div class="seg" id="mTab"><button data-t="flow">法人金額</button><button data-t="ind">產業流向</button><button data-t="rot">輪動</button><button data-t="big">大戶</button><button data-t="ex">除權息</button><button data-t="kw">關鍵字</button></div>
+      <div class="seg" id="mTab"><button data-t="flow">法人</button><button data-t="ind">產業</button><button data-t="rot">輪動</button><button data-t="big">大戶</button><button data-t="ex">除權息</button><button data-t="kw">關鍵字</button></div>
     </div>
     <div id="mBody"></div>
   </section>
@@ -854,6 +855,7 @@ let mPlay = null;
 function renderMoney(){
   const M = S.money, m = S.web && S.web.money, box = $("#mBody");
   document.querySelectorAll("#mTab button").forEach(b => b.classList.toggle("on", b.dataset.t === M.tab));
+  const onB = document.querySelector("#mTab button.on"); if(onB) onB.scrollIntoView({block: "nearest", inline: "nearest"});   // 分頁多時捲到看得到
   if(M.tab === "big") return renderBig(box);
   if(M.tab === "kw") return renderKw(box);
   if(!m){ box.innerHTML = '<div class="msg">web.json 沒有資金資料：要先上傳新版 web_export.py、tw_market_data.py 到私人 repo，GitHub 跑過一次才會有。</div>'; return; }
@@ -883,6 +885,7 @@ function renderKw(box){
     ${w.stocks.map(([c, nm, n], k) => { const d = n - (pst[c] || 0); return `<tr><td>${k + 1}</td><td>${esc(c)} ${esc(nm)}</td><td class="n">${n}</td><td class="n">${d > 0 ? "+" : ""}${d}</td></tr>`; }).join("")}</table></div>
     ${th.length ? `<div class="sec"><h4>🏷 題材熱度</h4><table class="btbl"><tr><th>題材</th><th class="n">提及</th></tr>${th.map(([t, n]) => `<tr><td>${esc(t)}</td><td class="n">${n}</td></tr>`).join("")}</table></div>` : ""}
     <div class="muted" style="font-size:12.5px">次數＝這週有幾則標題提到（同一則只算一次）；增減用灰字，因為這是新聞熱度、不是漲跌。關鍵字熱只代表新聞在談，不代表會漲；看 🆕 和連續升溫的詞，再配合「輪動」看資金有沒有跟上。</div>`;
+  const kwOn = box.querySelector("#kwW button.on"); if(kwOn) kwOn.scrollIntoView({block: "nearest", inline: "nearest"});
   box.querySelectorAll("#kwW button").forEach(b => b.onclick = () => { M.kwi = +b.dataset.i; M.kwOpen = null; LS.set("money", M); renderKw(box); });
   box.querySelectorAll(".kwr").forEach(r => r.onclick = () => { M.kwOpen = M.kwOpen === r.dataset.t ? null : r.dataset.t; renderKw(box); });
 }
