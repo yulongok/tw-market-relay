@@ -265,7 +265,7 @@ h3{font-size:15px;margin:16px 2px 8px}
 
   <section id="v-money" hidden>
     <div class="bar">
-      <div class="seg" id="mTab"><button data-t="flow">法人金額</button><button data-t="ind">產業流向</button><button data-t="rot">輪動</button><button data-t="big">大戶</button><button data-t="ex">除權息</button></div>
+      <div class="seg" id="mTab"><button data-t="flow">法人金額</button><button data-t="ind">產業流向</button><button data-t="rot">輪動</button><button data-t="big">大戶</button><button data-t="ex">除權息</button><button data-t="kw">關鍵字</button></div>
     </div>
     <div id="mBody"></div>
   </section>
@@ -321,7 +321,7 @@ const S = {
   lv: {watch: {filter: LS.get("filter", "star"), sort: LS.get("sort", "list"), q: ""},
        cand: {filter: LS.get("cfilter", "all"), sort: LS.get("csort", "list"), q: ""}},
   scan: Object.assign({mode: "vol", nd: "5", by: "vol", col: null, desc: true}, LS.get("scan", {})),
-  view: LS.get("view", "watch"), cur: null, krange: LS.get("krange", 120), krel: LS.get("krel", false),
+  view: LS.get("view", "watch"), cur: null, krange: LS.get("krange", 120), krel: LS.get("krel", false), kadj: LS.get("kadj", true),
   money: Object.assign({tab: "flow", mode: "inst", who: "三大法人", nd: "1", exAll: false}, LS.get("money", {})),
   rp: LS.get("rpack", null),                             // 📦 研究包（只存在這台裝置）
   jOpen: new Set()                                       // 操盤紀錄展開中的日期
@@ -654,6 +654,7 @@ function lvFilters(kind){
   } else if(mine.length > 1){
     out.push(["all", "全部候選", [...new Set(mine.flatMap(x => x.codes))]]);
   }
+  if(kind === "cand") L.filter(x => x.kind === "tag").forEach((x, i) => out.push(["tag" + i, "🏷 " + x.name, x.codes]));   // 題材標籤（跨分頁）
   return out;
 }
 function renderList(kind){
@@ -854,11 +855,36 @@ function renderMoney(){
   const M = S.money, m = S.web && S.web.money, box = $("#mBody");
   document.querySelectorAll("#mTab button").forEach(b => b.classList.toggle("on", b.dataset.t === M.tab));
   if(M.tab === "big") return renderBig(box);
+  if(M.tab === "kw") return renderKw(box);
   if(!m){ box.innerHTML = '<div class="msg">web.json 沒有資金資料：要先上傳新版 web_export.py、tw_market_data.py 到私人 repo，GitHub 跑過一次才會有。</div>'; return; }
   if(M.tab === "flow") return renderFlow(m, box);
   if(M.tab === "ind") return renderInd(m, box);
   if(M.tab === "rot") return renderRot(m, box);
   renderEx(m, box);
+}
+// ---------- 🔑 新聞關鍵字週統計（web.json 的 kw；news_keywords.py） ----------
+function renderKw(box){
+  const K = S.web && S.web.kw, M = S.money;
+  if(!K || !(K.weeks || []).length){ box.innerHTML = '<div class="msg">web.json 還沒有關鍵字資料：要上傳 news_keywords.py 和新版 web_export.py 到私人 repo，GitHub 跑過一次才會有。</div>'; return; }
+  const ws = K.weeks, i = Math.min(M.kwi ?? ws.length - 1, ws.length - 1), w = ws[i], pv = i > 0 ? ws[i - 1] : null;
+  const prev = {}, prevTop = new Set(); (pv ? pv.terms : []).forEach(([t, n], k) => { prev[t] = n; if(k < 30) prevTop.add(t); });
+  const pst = {}; (pv ? pv.stocks : []).forEach(([c, , n]) => pst[c] = n);
+  const mx = Math.max(...w.terms.map(x => x[1])) || 1;
+  const trend = t => ws.slice(Math.max(0, i - 5), i + 1).map(x => (x.terms.find(y => y[0] === t) || [0, 0])[1]);
+  const spark = a => { const m = Math.max(...a) || 1; return a.map(v => "▁▂▃▄▅▆▇█"[Math.min(7, Math.floor(v / m * 7.99))]).join(""); };
+  const th = Object.entries(w.themes || {}).sort((a, b) => b[1] - a[1]);
+  box.innerHTML = `<div class="bar"><div class="seg" id="kwW">${ws.map((x, k) => `<button data-i="${k}" class="${k === i ? "on" : ""}">${esc(x.week.slice(5).replace("-", "/"))}</button>`).join("")}</div></div>
+    <div class="muted" style="font-size:13px;margin:0 2px 8px">${esc(w.week)}～${esc(w.to.slice(5))}・標題 ${w.n} 則・斷詞：${esc(K.engine || "")}・黃底＝新進前 30・點關鍵字看標題</div>
+    <div class="sec"><h4>🔑 關鍵字前 30</h4><div style="overflow-x:auto"><table class="btbl"><tr><th>#</th><th>關鍵字</th><th></th><th class="n">次數</th><th class="n">比上週</th><th>近6週</th></tr>
+    ${w.terms.map(([t, n], k) => { const d = n - (prev[t] || 0), nw = pv && !prevTop.has(t);
+      return `<tr class="kwr" data-t="${esc(t)}" style="cursor:pointer;${nw ? "background:rgba(240,190,40,.18)" : ""}"><td>${k + 1}</td><td><b>${esc(t)}</b>${nw ? " 🆕" : ""}</td><td style="width:22%;min-width:50px"><span style="display:block;height:8px;border-radius:4px;background:var(--accent);opacity:.55;width:${(n / mx * 100).toFixed(0)}%"></span></td><td class="n">${n}</td><td class="n">${d > 0 ? "+" : ""}${d}</td><td class="muted" style="letter-spacing:1px">${spark(trend(t))}</td></tr>
+        ${(w.ex || {})[t] && M.kwOpen === t ? `<tr><td></td><td colspan="5" style="font-size:12.5px">${w.ex[t].map(([d, ti]) => `<div class="muted">${esc(d.slice(5))}　${esc(ti)}</div>`).join("")}</td></tr>` : ""}`; }).join("")}</table></div></div>
+    <div class="sec"><h4>📈 最常被提到的股票</h4><table class="btbl"><tr><th>#</th><th>股票</th><th class="n">次數</th><th class="n">比上週</th></tr>
+    ${w.stocks.map(([c, nm, n], k) => { const d = n - (pst[c] || 0); return `<tr><td>${k + 1}</td><td>${esc(c)} ${esc(nm)}</td><td class="n">${n}</td><td class="n">${d > 0 ? "+" : ""}${d}</td></tr>`; }).join("")}</table></div>
+    ${th.length ? `<div class="sec"><h4>🏷 題材熱度</h4><table class="btbl"><tr><th>題材</th><th class="n">提及</th></tr>${th.map(([t, n]) => `<tr><td>${esc(t)}</td><td class="n">${n}</td></tr>`).join("")}</table></div>` : ""}
+    <div class="muted" style="font-size:12.5px">次數＝這週有幾則標題提到（同一則只算一次）；增減用灰字，因為這是新聞熱度、不是漲跌。關鍵字熱只代表新聞在談，不代表會漲；看 🆕 和連續升溫的詞，再配合「輪動」看資金有沒有跟上。</div>`;
+  box.querySelectorAll("#kwW button").forEach(b => b.onclick = () => { M.kwi = +b.dataset.i; M.kwOpen = null; LS.set("money", M); renderKw(box); });
+  box.querySelectorAll(".kwr").forEach(r => r.onclick = () => { M.kwOpen = M.kwOpen === r.dataset.t ? null : r.dataset.t; renderKw(box); });
 }
 // ---------- 🐋 大戶（觀察股的 400 張大戶 4 週／單週變化；資料：web.json 每檔的 tdcc） ----------
 function mineCodes(){ const w = S.web || {}; return [...new Set([...(w.watch || []), ...S.star, ...S.added, ...((w.lists || []).flatMap(x => x.codes))])]; }
@@ -1283,7 +1309,7 @@ function openDetail(c, keepScroll){
   }
   h += `<div class="sec"><h4>🕯 K 線 <span class="muted" style="font-weight:400;font-size:12.5px">橘＝月線　藍＝季線　階梯＝ATR 追蹤線（粉紅支撐／黃壓力，▲▼翻轉）</span></h4>
     <div class="kbar"><div class="seg" id="kRange">${[[60, "3月"], [120, "6月"], [250, "1年"]].map(([n, t]) => `<button data-n="${n}" class="${S.krange == n ? "on" : ""}">${t}</button>`).join("")}</div>
-    <div class="seg"><button id="kRel" class="${S.krel ? "on" : ""}">📈 相對大盤</button></div>
+    <div class="seg"><button id="kRel" class="${S.krel ? "on" : ""}">📈 相對大盤</button><button id="kAdj" class="${S.kadj ? "on" : ""}">🔁 還原</button></div>
     <span class="muted" id="kInfo" style="font-size:12.5px"></span></div><canvas id="kc"></canvas>
     <canvas id="kt" class="ksub"></canvas><canvas id="kq" class="ksub"></canvas>
     <div class="kn" id="kNews"></div></div>`;
@@ -1291,7 +1317,7 @@ function openDetail(c, keepScroll){
     const P = v => v == null ? "—" : `<span class="${cls(v)}">${sgn(v, 1, "%")}</span>`;
     h += `<div class="sec"><h4>📌 ETF 納入／剔除 <span class="muted" style="font-weight:400;font-size:12.5px">基準＝生效前一天收盤；超額＝個股－大盤</span></h4>
       <div style="overflow-x:auto"><table class="btbl"><tr><th>ETF</th><th>動作</th><th>生效日</th><th class="n">前20日</th><th class="n">公告→生效</th><th class="n">後5日</th><th class="n">後20日</th><th class="n">後60日</th><th class="n">超額20日</th><th class="n">超額60日</th></tr>
-      ${s.etfev.slice().reverse().map(e => `<tr><td>${esc(e.etf)}</td><td class="${e.kind === "add" ? "up" : "down"}">${e.kind === "add" ? "納入" : "剔除"}</td><td>${esc(e.eff)}${e.ann ? `<br><small class="muted">公告 ${esc(e.ann.slice(5))}</small>` : ""}</td><td class="n">${P(e.pre20)}</td><td class="n">${e.ann ? P(e.ann_r) : "—"}</td><td class="n">${P(e.post["5"])}</td><td class="n">${P(e.post["20"])}</td><td class="n">${P(e.post["60"])}</td><td class="n">${P(e.x["20"])}</td><td class="n">${P(e.x["60"])}</td></tr>`).join("")}</table></div></div>`;
+      ${s.etfev.slice().reverse().map(e => `<tr><td>${esc(e.etf)}</td><td style="color:${e.kind === "add" ? "#2bb3c9" : "#a26ad0"};font-weight:700">${e.kind === "add" ? "納入" : "剔除"}</td><td>${esc(e.eff)}${e.ann ? `<br><small class="muted">公告 ${esc(e.ann.slice(5))}</small>` : ""}</td><td class="n">${P(e.pre20)}</td><td class="n">${e.ann ? P(e.ann_r) : "—"}</td><td class="n">${P(e.post["5"])}</td><td class="n">${P(e.post["20"])}</td><td class="n">${P(e.post["60"])}</td><td class="n">${P(e.x["20"])}</td><td class="n">${P(e.x["60"])}</td></tr>`).join("")}</table></div></div>`;
   }
   if((s.tags || []).length){
     h += `<div class="sec"><h4>🏷 重點標記</h4>${s.tags.map(t => `<div><span class="pill ${t[2]}">${esc(t[1])}</span>${t[3] ? `<span class="muted" style="font-size:12.5px"> ${esc(t[3])}</span>` : ""}</div>`).join("")}</div>`;
@@ -1390,7 +1416,11 @@ function drawK(s){
   const cv = $("#kc"); if(!cv) return;
   ensureNews();
   const lk = S.cur && LIVE.k[S.cur];
-  const px = lk ? lk.rows.map(r => [r[0], r[4]]) : (s.px || []), oh = lk ? lk.rows.map(r => r.slice(0, 5)) : (s.ohlc || []);
+  let px = lk ? lk.rows.map(r => [r[0], r[4]]) : (s.px || []), oh = lk ? lk.rows.map(r => r.slice(0, 5)) : (s.ohlc || []);
+  // 🔁 還原權息：除權息日以前的價格乘上之後的係數（最新價不變），均線、追蹤線才不會在除息日假跌破
+  const adjF = d => { let m = 1; (s.adj || []).forEach(([ed, f]) => { if(ed > d) m *= f; }); return m; };
+  const useAdj = (S.kadj || S.krel) && (s.adj || []).length;
+  if(useAdj){ px = px.map(([d, c]) => [d, c * adjF(d)]); oh = oh.map(r => { const m = adjF(r[0]); return [r[0], r[1] * m, r[2] * m, r[3] * m, r[4] * m]; }); }
   const N = S.krange;
   const useC = oh.length >= 20 && oh.length >= Math.min(N, px.length) * 0.8;   // K 線資料要蓋住大部分區間才畫 K 棒
   const rows = useC ? oh.slice(-N) : px.slice(-N).map(([d, c]) => [d, c, c, c, c]);
@@ -1499,7 +1529,7 @@ function drawK(s){
     const i = rows.findIndex(r => r[0] >= e.eff); (evAt[i] = evAt[i] || []).push(e);
   });
   Object.entries(evAt).forEach(([i, es]) => es.forEach((e, k) => {
-    const x = X(+i), y = T + 2 + k * 14, col = e.kind === "add" ? up : dn;
+    const x = X(+i), y = T + 2 + k * 14, col = e.kind === "add" ? "#2bb3c9" : "#a26ad0";   // 事件用青／紫，紅綠只給漲跌
     g.save(); g.setLineDash([1, 3]); g.strokeStyle = col; g.beginPath(); g.moveTo(x, y); g.lineTo(x, H - B); g.stroke(); g.restore();
     g.font = "11px sans-serif"; const t = `${e.kind === "add" ? "▲" : "▼"}${e.etf}${e.kind === "add" ? "入" : "出"}`, tw = g.measureText(t).width;
     const xx = Math.min(x + 2, W - R - tw - 4);
@@ -1570,6 +1600,7 @@ $("#dBody").onclick = e => {
   if(e.target.closest("#dStar")){ const c = S.cur; S.star.has(c) ? S.star.delete(c) : S.star.add(c); LS.set("star", [...S.star]); openDetail(c, true); return; }
   const b = e.target.closest("#kRange button"); if(b){ S.krange = +b.dataset.n; LS.set("krange", S.krange); openDetail(S.cur, true); }
   if(e.target.closest("#kRel")){ S.krel = !S.krel; LS.set("krel", S.krel); openDetail(S.cur, true); }
+  if(e.target.closest("#kAdj")){ S.kadj = !S.kadj; LS.set("kadj", S.kadj); openDetail(S.cur, true); }
 };
 window.addEventListener("popstate", () => { const c = location.hash.slice(1); if(c && S.web) openDetail(c, false); else if($("#detail").classList.contains("show")){ $("#detail").classList.remove("show"); document.body.style.overflow = ""; S.cur = null; render(true); } });
 document.addEventListener("keydown", e => { if(e.key === "Escape"){ if($("#sChart").classList.contains("full")){ $("#sChart").classList.remove("full"); drawBars(barsData, barsTitle); } else if(S.cur) closeDetail(); } });
