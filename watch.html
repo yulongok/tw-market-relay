@@ -1289,6 +1289,10 @@ function openDetail(c, keepScroll){
     <button class="ibtn" id="dAdd">${S.added.has(c) ? "✓ 新增" : "➕ 加入新增"}</button></div></div>`;
   if(s.lite) h += `<div class="msg">這檔只在手機新增，GitHub 沒有每天計算長線訊號、籌碼、總分（要加進 codes.txt 才有）。股價和 K 線照樣直接抓。</div>`;
   h += `<div class="muted" style="font-size:12px;margin:4px 2px">GitHub 資料 ${esc((w && w.date) || "?")} 收盤・寫入 ${esc(((w && w.at) || "?").slice(5))}</div>`;
+  if((s.fr || []).length){
+    const md = d => d && d.length === 10 ? d.slice(5).replace("-", "/") : (d || "");
+    h += `<div class="muted" style="font-size:12px;margin:0 2px 4px">📅 ${s.fr.map(([n, d, e, b]) => b ? `<span class="warn">${esc(n)} ${esc(md(d))}⚠（應 ${esc(md(e))}）</span>` : `${esc(n)} ${esc(md(d))}`).join("・")}</div>`;
+  }
   h += researchBlock(c, q);
   if(s.us && s.us.s != null){
     const u = s.us, F = ["價值", "體質", "成長", "籌碼", "技術"];
@@ -1305,8 +1309,9 @@ function openDetail(c, keepScroll){
     if((sg.need || []).length) h += `<div class="sec"><h4>🎯 要升到買進</h4><ul>${sg.need.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
     if((sg.levels || []).length){
       h += `<div class="sec"><h4>📍 買賣點位</h4><div class="lv">${sg.levels.map(([n, v, why]) => {
-        const dist = v && q.price && !n.includes("成本") ? `（距現價 ${sgn((v / q.price - 1) * 100, 1, "%")}）` : "";
-        return `<span class="k">${esc(n)}</span><span class="num ${n === "停損" ? "down" : n === "目標" ? "up" : ""}">${v == null ? "—" : fmt(v, 1)}</span><span>${esc(why)}${dist}</span>`;
+        const base = s.cl || q.price;          // 距現價用收盤（跟停損、目標同一天）
+        const dist = v && base && !n.includes("成本") ? `（距現價 ${sgn((v / base - 1) * 100, 1, "%")}）` : "";
+        return `<span class="k">${esc(n)}</span><span class="num ${n === "停損" ? "down" : n.startsWith("目標") ? "up" : ""}">${v == null ? "—" : fmt(v, 1)}</span><span>${esc(why)}${dist}</span>`;
       }).join("")}</div>${(sg.gate || []).map(g => `<div class="warn" style="margin-top:6px">${esc(g)}</div>`).join("")}</div>`;
     }
   }
